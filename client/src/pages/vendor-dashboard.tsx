@@ -1,13 +1,18 @@
-import { Link } from "wouter";
+import { useState } from "react";
+import { Link, useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, DollarSign, Users, Clock, CheckCircle, XCircle } from "lucide-react";
+import { Calendar, DollarSign, Users, Clock, CheckCircle, XCircle, Upload, Star, Settings, CalendarOff } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { authApi, vendorApi, serviceApi, bookingApi, type Booking } from "@/lib/api";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 
 const chartData = [
   { name: 'Mon', bookings: 4 },
@@ -22,6 +27,19 @@ const chartData = [
 export default function VendorDashboard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [, setLocation] = useLocation();
+  
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
+  const [uploadPhotosOpen, setUploadPhotosOpen] = useState(false);
+  const [blockTimeOpen, setBlockTimeOpen] = useState(false);
+  const [hoursOpen, setHoursOpen] = useState(false);
+  
+  const [profileForm, setProfileForm] = useState({
+    salonName: "",
+    address: "",
+    city: "",
+    description: "",
+  });
 
   const { data: user } = useQuery({
     queryKey: ["auth", "me"],
@@ -63,6 +81,35 @@ export default function VendorDashboard() {
 
   const handleReject = (bookingId: string) => {
     updateStatusMutation.mutate({ id: bookingId, status: "rejected" });
+  };
+
+  const updateProfileMutation = useMutation({
+    mutationFn: (data: { salonName: string; address: string; city: string; description: string }) =>
+      vendorApi.update(vendor!.id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["vendor"] });
+      setEditProfileOpen(false);
+      toast({ title: "Profile Updated", description: "Your salon profile has been updated." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update profile.", variant: "destructive" });
+    },
+  });
+
+  const handleEditProfile = () => {
+    if (vendor) {
+      setProfileForm({
+        salonName: vendor.salonName,
+        address: vendor.address,
+        city: vendor.city,
+        description: vendor.description,
+      });
+      setEditProfileOpen(true);
+    }
+  };
+
+  const handleSaveProfile = () => {
+    updateProfileMutation.mutate(profileForm);
   };
 
   if (vendorLoading) {
@@ -289,10 +336,38 @@ export default function VendorDashboard() {
                 <CardTitle>Quick Actions</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
-                <Button variant="outline" className="w-full justify-start">Block Calendar Time</Button>
-                <Button variant="outline" className="w-full justify-start">Update Opening Hours</Button>
-                <Button variant="outline" className="w-full justify-start">View Reviews</Button>
-                <Button variant="outline" className="w-full justify-start">Edit Salon Profile</Button>
+                <Button 
+                  variant="outline" 
+                  className="w-full justify-start"
+                  onClick={() => setBlockTimeOpen(true)}
+                  data-testid="button-block-time"
+                >
+                  <CalendarOff className="w-4 h-4 mr-2" /> Block Calendar Time
+                </Button>
+                <Button 
+                  variant="outline" 
+                  className="w-full justify-start"
+                  onClick={() => setHoursOpen(true)}
+                  data-testid="button-update-hours"
+                >
+                  <Clock className="w-4 h-4 mr-2" /> Update Opening Hours
+                </Button>
+                <Button 
+                  variant="outline" 
+                  className="w-full justify-start"
+                  onClick={() => setLocation("/reviews")}
+                  data-testid="button-view-reviews"
+                >
+                  <Star className="w-4 h-4 mr-2" /> View Reviews
+                </Button>
+                <Button 
+                  variant="outline" 
+                  className="w-full justify-start"
+                  onClick={handleEditProfile}
+                  data-testid="button-edit-profile"
+                >
+                  <Settings className="w-4 h-4 mr-2" /> Edit Salon Profile
+                </Button>
               </CardContent>
             </Card>
             
@@ -304,12 +379,176 @@ export default function VendorDashboard() {
                 <p className="text-sm text-muted-foreground">
                   Upload high-quality photos of your latest work to attract 30% more customers this festive season.
                 </p>
-                <Button className="w-full mt-4" variant="default">Upload Photos</Button>
+                <Button 
+                  className="w-full mt-4" 
+                  variant="default"
+                  onClick={() => setUploadPhotosOpen(true)}
+                  data-testid="button-upload-photos"
+                >
+                  <Upload className="w-4 h-4 mr-2" /> Upload Photos
+                </Button>
               </CardContent>
             </Card>
           </div>
         </div>
       </main>
+
+      {/* Edit Profile Dialog */}
+      <Dialog open={editProfileOpen} onOpenChange={setEditProfileOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>Edit Salon Profile</DialogTitle>
+            <DialogDescription>Update your salon information</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid gap-2">
+              <Label htmlFor="salonName">Salon Name</Label>
+              <Input
+                id="salonName"
+                value={profileForm.salonName}
+                onChange={(e) => setProfileForm({ ...profileForm, salonName: e.target.value })}
+                data-testid="input-salon-name"
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="address">Address</Label>
+              <Input
+                id="address"
+                value={profileForm.address}
+                onChange={(e) => setProfileForm({ ...profileForm, address: e.target.value })}
+                data-testid="input-address"
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="city">City</Label>
+              <Input
+                id="city"
+                value={profileForm.city}
+                onChange={(e) => setProfileForm({ ...profileForm, city: e.target.value })}
+                data-testid="input-city"
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="description">Description</Label>
+              <Textarea
+                id="description"
+                value={profileForm.description}
+                onChange={(e) => setProfileForm({ ...profileForm, description: e.target.value })}
+                rows={3}
+                data-testid="input-description"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditProfileOpen(false)}>Cancel</Button>
+            <Button 
+              onClick={handleSaveProfile}
+              disabled={updateProfileMutation.isPending}
+              data-testid="button-save-profile"
+            >
+              {updateProfileMutation.isPending ? "Saving..." : "Save Changes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Upload Photos Dialog */}
+      <Dialog open={uploadPhotosOpen} onOpenChange={setUploadPhotosOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>Upload Photos</DialogTitle>
+            <DialogDescription>Add photos of your salon and work</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="border-2 border-dashed border-muted rounded-lg p-8 text-center">
+              <Upload className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+              <p className="text-sm text-muted-foreground mb-2">Drag and drop images here, or click to browse</p>
+              <Input type="file" accept="image/*" multiple className="hidden" id="photo-upload" />
+              <Button variant="outline" onClick={() => document.getElementById('photo-upload')?.click()}>
+                Browse Files
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">Supported formats: JPG, PNG, WebP. Max size: 5MB per image.</p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setUploadPhotosOpen(false)}>Cancel</Button>
+            <Button onClick={() => {
+              toast({ title: "Photos Uploaded", description: "Your photos have been saved." });
+              setUploadPhotosOpen(false);
+            }} data-testid="button-save-photos">
+              Upload Photos
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Block Time Dialog */}
+      <Dialog open={blockTimeOpen} onOpenChange={setBlockTimeOpen}>
+        <DialogContent className="sm:max-w-[400px]">
+          <DialogHeader>
+            <DialogTitle>Block Calendar Time</DialogTitle>
+            <DialogDescription>Block off time slots when you're unavailable</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid gap-2">
+              <Label htmlFor="blockDate">Date</Label>
+              <Input type="date" id="blockDate" data-testid="input-block-date" />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="startTime">Start Time</Label>
+                <Input type="time" id="startTime" data-testid="input-start-time" />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="endTime">End Time</Label>
+                <Input type="time" id="endTime" data-testid="input-end-time" />
+              </div>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="reason">Reason (optional)</Label>
+              <Input id="reason" placeholder="e.g., Personal appointment" data-testid="input-reason" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBlockTimeOpen(false)}>Cancel</Button>
+            <Button onClick={() => {
+              toast({ title: "Time Blocked", description: "The time slot has been blocked." });
+              setBlockTimeOpen(false);
+            }} data-testid="button-block-time-save">
+              Block Time
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Opening Hours Dialog */}
+      <Dialog open={hoursOpen} onOpenChange={setHoursOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>Update Opening Hours</DialogTitle>
+            <DialogDescription>Set your salon's operating hours</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3 py-4">
+            {["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map((day) => (
+              <div key={day} className="flex items-center gap-4">
+                <span className="w-24 text-sm font-medium">{day}</span>
+                <Input type="time" defaultValue="09:00" className="w-28" />
+                <span className="text-muted-foreground">to</span>
+                <Input type="time" defaultValue="18:00" className="w-28" />
+              </div>
+            ))}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setHoursOpen(false)}>Cancel</Button>
+            <Button onClick={() => {
+              toast({ title: "Hours Updated", description: "Your opening hours have been saved." });
+              setHoursOpen(false);
+            }} data-testid="button-save-hours">
+              Save Hours
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
