@@ -64,6 +64,25 @@ export interface Banner {
   link: string;
 }
 
+export interface AdminStats {
+  totalVendors: number;
+  totalUsers: number;
+  totalBookings: number;
+  completedBookings: number;
+  totalRevenue: number;
+  totalCommission: number;
+  pendingApprovals: number;
+}
+
+export interface VendorCommissionStats {
+  vendorId: string;
+  salonName: string;
+  totalBookings: number;
+  completedBookings: number;
+  totalRevenue: number;
+  totalCommission: number;
+}
+
 // Auth API
 export const authApi = {
   async register(data: { username: string; password: string; name: string; email: string; role?: "customer" | "vendor" | "admin" }) {
@@ -298,5 +317,24 @@ export const bannerApi = {
       credentials: "include",
     });
     if (!res.ok) throw new Error(await res.text());
+  },
+};
+
+// Admin API
+export const adminApi = {
+  async getStats() {
+    const res = await fetch("/api/admin/stats", {
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<AdminStats>;
+  },
+
+  async getVendorCommissions() {
+    const res = await fetch("/api/admin/vendor-commissions", {
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<VendorCommissionStats[]>;
   },
 };
