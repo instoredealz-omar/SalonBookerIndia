@@ -17,11 +17,15 @@ import VendorDashboard from "@/pages/vendor-dashboard";
 import VendorServices from "@/pages/vendor-services";
 import VendorCalendar from "@/pages/vendor-calendar";
 import AdminDashboard from "@/pages/admin-dashboard";
+import LoginPage from "@/pages/login";
+import RegisterPage from "@/pages/register";
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
+      <Route path="/login" component={LoginPage} />
+      <Route path="/register" component={RegisterPage} />
       <Route path="/search" component={SearchResults} />
       <Route path="/bookings" component={MyBookings} />
       <Route path="/salon/:id" component={SalonDetails} />
