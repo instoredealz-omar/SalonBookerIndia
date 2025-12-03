@@ -9,13 +9,23 @@ import {
   DropdownMenuSeparator, 
   DropdownMenuTrigger 
 } from "@/components/ui/dropdown-menu";
-import { Menu, Search, Calendar, User as UserIcon, Scissors, LayoutDashboard, Home, Briefcase, Bell } from "lucide-react";
+import { Menu, Search, Calendar, User as UserIcon, Scissors, LayoutDashboard, Home, Briefcase, Bell, LogOut, LogIn } from "lucide-react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { authApi } from "@/lib/api";
+import { useState } from "react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useToast } from "@/hooks/use-toast";
 
 export function Navbar() {
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [showLoginDialog, setShowLoginDialog] = useState(false);
+  const [loginForm, setLoginForm] = useState({ username: "", password: "" });
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
   
   const { data: user } = useQuery({
     queryKey: ["auth", "me"],
@@ -24,6 +34,33 @@ export function Navbar() {
   
   const isVendor = location.startsWith("/vendor");
   const isAdmin = location.startsWith("/admin");
+
+  const handleLogout = async () => {
+    try {
+      await authApi.logout();
+      queryClient.invalidateQueries({ queryKey: ["auth"] });
+      toast({ title: "Logged out successfully" });
+      setLocation("/");
+    } catch (error) {
+      toast({ title: "Failed to log out", variant: "destructive" });
+    }
+  };
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoggingIn(true);
+    try {
+      await authApi.login(loginForm.username, loginForm.password);
+      queryClient.invalidateQueries({ queryKey: ["auth"] });
+      toast({ title: "Logged in successfully" });
+      setShowLoginDialog(false);
+      setLoginForm({ username: "", password: "" });
+    } catch (error: any) {
+      toast({ title: "Login failed", description: error.message, variant: "destructive" });
+    } finally {
+      setIsLoggingIn(false);
+    }
+  };
 
   return (
     <>
@@ -91,37 +128,59 @@ export function Navbar() {
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+                <Button variant="ghost" className="relative h-8 w-8 rounded-full" data-testid="avatar-menu">
                   <Avatar className="h-8 w-8">
                     <AvatarImage src={user?.avatar || undefined} alt={user?.name || "User"} />
-                    <AvatarFallback>{user?.name?.charAt(0) || "U"}</AvatarFallback>
+                    <AvatarFallback>{user?.name?.charAt(0) || "G"}</AvatarFallback>
                   </Avatar>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent className="w-56" align="end" forceMount>
                 <DropdownMenuLabel className="font-normal">
                   <div className="flex flex-col space-y-1">
-                    <p className="text-sm font-medium leading-none">{user?.name || "Guest"}</p>
-                    <p className="text-xs leading-none text-muted-foreground">
+                    <p className="text-sm font-medium leading-none" data-testid="user-name">{user?.name || "Guest"}</p>
+                    <p className="text-xs leading-none text-muted-foreground" data-testid="user-email">
                       {user?.email || "Not logged in"}
                     </p>
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <Link href="/profile">
-                  <DropdownMenuItem className="cursor-pointer">
-                    <UserIcon className="mr-2 h-4 w-4" />
-                    <span>Profile</span>
+                {user ? (
+                  <>
+                    <Link href="/profile">
+                      <DropdownMenuItem className="cursor-pointer" data-testid="menu-profile">
+                        <UserIcon className="mr-2 h-4 w-4" />
+                        <span>Profile</span>
+                      </DropdownMenuItem>
+                    </Link>
+                    {user.role === "vendor" && (
+                      <Link href="/vendor">
+                        <DropdownMenuItem className="cursor-pointer" data-testid="menu-vendor-dashboard">
+                          <LayoutDashboard className="mr-2 h-4 w-4" />
+                          <span>Vendor Dashboard</span>
+                        </DropdownMenuItem>
+                      </Link>
+                    )}
+                    {user.role === "admin" && (
+                      <Link href="/admin">
+                        <DropdownMenuItem className="cursor-pointer" data-testid="menu-admin-dashboard">
+                          <LayoutDashboard className="mr-2 h-4 w-4" />
+                          <span>Admin Dashboard</span>
+                        </DropdownMenuItem>
+                      </Link>
+                    )}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={handleLogout} className="cursor-pointer text-red-600" data-testid="menu-logout">
+                      <LogOut className="mr-2 h-4 w-4" />
+                      <span>Log out</span>
+                    </DropdownMenuItem>
+                  </>
+                ) : (
+                  <DropdownMenuItem onClick={() => setShowLoginDialog(true)} className="cursor-pointer" data-testid="menu-login">
+                    <LogIn className="mr-2 h-4 w-4" />
+                    <span>Log in</span>
                   </DropdownMenuItem>
-                </Link>
-                <DropdownMenuItem>
-                  <LayoutDashboard className="mr-2 h-4 w-4" />
-                  <span>Dashboard</span>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem>
-                  Log out
-                </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -135,6 +194,18 @@ export function Navbar() {
               </SheetTrigger>
               <SheetContent>
                 <div className="flex flex-col gap-4 mt-8">
+                  {user && (
+                    <div className="flex items-center gap-3 mb-4">
+                      <Avatar className="h-10 w-10">
+                        <AvatarImage src={user.avatar || undefined} />
+                        <AvatarFallback>{user.name?.charAt(0)}</AvatarFallback>
+                      </Avatar>
+                      <div>
+                        <p className="font-medium">{user.name}</p>
+                        <p className="text-sm text-muted-foreground">{user.role}</p>
+                      </div>
+                    </div>
+                  )}
                   <Link href="/" className="text-lg font-medium">Home</Link>
                   <Link href="/search" className="text-lg font-medium">Explore Salons</Link>
                   <Link href="/bookings" className="text-lg font-medium">My Bookings</Link>
@@ -146,6 +217,16 @@ export function Navbar() {
                   <Link href="/profile" className="text-lg font-medium">Profile & Settings</Link>
                   <Link href="/vendor" className="text-lg font-medium text-muted-foreground">Vendor Portal</Link>
                   <Link href="/admin" className="text-lg font-medium text-muted-foreground">Admin Panel</Link>
+                  <div className="h-px bg-border my-2" />
+                  {user ? (
+                    <button onClick={handleLogout} className="text-lg font-medium text-red-600 text-left flex items-center gap-2">
+                      <LogOut className="w-5 h-5" /> Log out
+                    </button>
+                  ) : (
+                    <button onClick={() => setShowLoginDialog(true)} className="text-lg font-medium text-left flex items-center gap-2">
+                      <LogIn className="w-5 h-5" /> Log in
+                    </button>
+                  )}
                 </div>
               </SheetContent>
             </Sheet>
@@ -190,6 +271,50 @@ export function Navbar() {
           </>
         ) : null}
       </div>
+
+      <Dialog open={showLoginDialog} onOpenChange={setShowLoginDialog}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Log in to GlowScout</DialogTitle>
+            <DialogDescription>
+              Enter your credentials to access your account.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleLogin} className="space-y-4 mt-4">
+            <div className="space-y-2">
+              <Label htmlFor="username">Username</Label>
+              <Input
+                id="username"
+                data-testid="input-username"
+                value={loginForm.username}
+                onChange={(e) => setLoginForm({ ...loginForm, username: e.target.value })}
+                placeholder="Enter your username"
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                data-testid="input-password"
+                value={loginForm.password}
+                onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
+                placeholder="Enter your password"
+                required
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-4">
+              <Button type="button" variant="outline" onClick={() => setShowLoginDialog(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isLoggingIn} data-testid="button-login">
+                {isLoggingIn ? "Logging in..." : "Log in"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
