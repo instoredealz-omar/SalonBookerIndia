@@ -78,15 +78,39 @@ export default function VendorDashboard() {
     );
   }
 
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-background">
+        <div className="container mx-auto px-4 py-8 text-center">
+          <h1 className="font-serif text-3xl font-bold mb-4">Vendor Portal</h1>
+          <p className="text-muted-foreground mb-4">Please log in with a vendor account to access the dashboard.</p>
+          <div className="flex gap-4 justify-center">
+            <Link href="/login">
+              <Button data-testid="button-login">Log In</Button>
+            </Link>
+            <Link href="/">
+              <Button variant="outline">Go to Home</Button>
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!vendor) {
     return (
       <div className="min-h-screen bg-background">
         <div className="container mx-auto px-4 py-8 text-center">
           <h1 className="font-serif text-3xl font-bold mb-4">No Vendor Profile</h1>
-          <p className="text-muted-foreground mb-4">You don't have a vendor profile yet. Please log in as a vendor.</p>
-          <Link href="/">
-            <Button>Go to Home</Button>
-          </Link>
+          <p className="text-muted-foreground mb-4">Your account doesn't have a vendor profile. Please register as a vendor or use a vendor account.</p>
+          <div className="flex gap-4 justify-center">
+            <Link href="/register">
+              <Button data-testid="button-register-vendor">Register as Vendor</Button>
+            </Link>
+            <Link href="/">
+              <Button variant="outline">Go to Home</Button>
+            </Link>
+          </div>
         </div>
       </div>
     );
