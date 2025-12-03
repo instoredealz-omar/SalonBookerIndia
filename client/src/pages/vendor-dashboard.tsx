@@ -73,6 +73,14 @@ export default function VendorDashboard() {
         description: "The booking status has been updated successfully.",
       });
     },
+    onError: (error: any) => {
+      queryClient.invalidateQueries({ queryKey: ["bookings"] });
+      toast({
+        title: "Error",
+        description: error.message || "Failed to update booking status. Please try again.",
+        variant: "destructive",
+      });
+    },
   });
 
   const handleApprove = (bookingId: string) => {

@@ -40,6 +40,7 @@ export default function ProfileSettings() {
   const handleLogout = async () => {
     try {
       await authApi.logout();
+      queryClient.clear();
       queryClient.invalidateQueries({ queryKey: ["auth"] });
       toast({ title: "Logged out successfully" });
       setLocation("/");

@@ -38,6 +38,7 @@ export function Navbar() {
   const handleLogout = async () => {
     try {
       await authApi.logout();
+      queryClient.clear();
       queryClient.invalidateQueries({ queryKey: ["auth"] });
       toast({ title: "Logged out successfully" });
       setLocation("/");
@@ -50,11 +51,17 @@ export function Navbar() {
     e.preventDefault();
     setIsLoggingIn(true);
     try {
-      await authApi.login(loginForm.username, loginForm.password);
+      const user = await authApi.login(loginForm.username, loginForm.password);
+      queryClient.clear();
       queryClient.invalidateQueries({ queryKey: ["auth"] });
       toast({ title: "Logged in successfully" });
       setShowLoginDialog(false);
       setLoginForm({ username: "", password: "" });
+      if (user.role === "vendor") {
+        setLocation("/vendor");
+      } else if (user.role === "admin") {
+        setLocation("/admin");
+      }
     } catch (error: any) {
       toast({ title: "Login failed", description: error.message, variant: "destructive" });
     } finally {
