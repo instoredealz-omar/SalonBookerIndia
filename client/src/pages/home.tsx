@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Search, MapPin, ArrowRight, Sparkles } from "lucide-react";
 import { SalonCard } from "@/components/SalonCard";
 import { Badge } from "@/components/ui/badge";
+import { BannerCarousel } from "@/components/BannerCarousel";
 import heroImage from "@assets/generated_images/close_up_of_a_woman_with_glowing_skin_and_beautiful_hair.png";
 import { useQuery } from "@tanstack/react-query";
 import { vendorApi, categoryApi, type Vendor } from "@/lib/api";
@@ -92,6 +93,11 @@ export default function Home() {
             </div>
           </div>
         </div>
+      </section>
+
+      {/* Banner Carousel Section */}
+      <section className="py-10 container mx-auto px-4">
+        <BannerCarousel />
       </section>
 
       {/* Categories Section */}
