@@ -9,8 +9,11 @@ import Home from "@/pages/home";
 import SearchResults from "@/pages/search-results";
 import MyBookings from "@/pages/my-bookings";
 import SalonDetails from "@/pages/salon-details";
+import ReviewsPage from "@/pages/reviews";
+
 import VendorDashboard from "@/pages/vendor-dashboard";
 import VendorServices from "@/pages/vendor-services";
+import VendorCalendar from "@/pages/vendor-calendar";
 import AdminDashboard from "@/pages/admin-dashboard";
 
 function Router() {
@@ -20,11 +23,13 @@ function Router() {
       <Route path="/search" component={SearchResults} />
       <Route path="/bookings" component={MyBookings} />
       <Route path="/salon/:id" component={SalonDetails} />
+      <Route path="/reviews" component={ReviewsPage} />
       
       {/* Vendor Routes */}
       <Route path="/vendor" component={VendorDashboard} />
       <Route path="/vendor/bookings" component={VendorDashboard} />
       <Route path="/vendor/services" component={VendorServices} />
+      <Route path="/vendor/calendar" component={VendorCalendar} />
       
       {/* Admin Routes */}
       <Route path="/admin" component={AdminDashboard} /> 
