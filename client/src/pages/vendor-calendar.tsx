@@ -10,12 +10,27 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Clock, User, Scissors, Phone, Mail } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
+import { useAuth } from "@/lib/AuthContext";
+import { useToast } from "@/hooks/use-toast";
 
 const localizer = momentLocalizer(moment);
 
 export default function VendorCalendar() {
   const [selectedEvent, setSelectedEvent] = useState<any>(null);
+  const { user, logout } = useAuth();
+  const { toast } = useToast();
+  const [, setLocation] = useLocation();
+
+  const handleLogout = async () => {
+    try {
+      await logout();
+      toast({ title: "Logged out successfully" });
+      setLocation("/login");
+    } catch (error) {
+      toast({ title: "Failed to log out", variant: "destructive" });
+    }
+  };
 
   // Transform mock bookings to calendar events
   const events = mockBookings.map(booking => {
@@ -66,8 +81,12 @@ export default function VendorCalendar() {
           </div>
           <div className="flex items-center gap-4">
             <Link href="/vendor" className="text-sm font-medium text-muted-foreground hover:text-foreground">Dashboard</Link>
-            <Link href="/vendor/calendar" className="text-sm font-medium text-foreground">Calendar</Link>
             <Link href="/vendor/services" className="text-sm font-medium text-muted-foreground hover:text-foreground">Services</Link>
+            <Link href="/vendor/promotions" className="text-sm font-medium text-muted-foreground hover:text-foreground">Promotions</Link>
+            <Link href="/vendor/insights" className="text-sm font-medium text-muted-foreground hover:text-foreground">Insights</Link>
+            <span className="h-4 w-px bg-border"></span>
+            <span className="text-sm text-muted-foreground">Welcome, {user?.name}</span>
+            <Button variant="outline" size="sm" onClick={handleLogout} data-testid="button-vendor-logout">Log Out</Button>
           </div>
         </div>
       </header>

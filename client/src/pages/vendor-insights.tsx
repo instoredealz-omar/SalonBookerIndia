@@ -1,4 +1,4 @@
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -44,7 +44,18 @@ const plans = [
 export default function VendorInsightsPage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
+  const [, setLocation] = useLocation();
+
+  const handleLogout = async () => {
+    try {
+      await logout();
+      toast({ title: "Logged out successfully" });
+      setLocation("/login");
+    } catch (error) {
+      toast({ title: "Failed to log out", variant: "destructive" });
+    }
+  };
 
   const { data: vendor } = useQuery({
     queryKey: ["vendor", "current", user?.id],
@@ -103,6 +114,9 @@ export default function VendorInsightsPage() {
             <Link href="/vendor/services" className="text-sm font-medium text-muted-foreground hover:text-foreground">Services</Link>
             <Link href="/vendor/promotions" className="text-sm font-medium text-muted-foreground hover:text-foreground">Promotions</Link>
             <Link href="/vendor/insights" className="text-sm font-medium text-foreground">Insights</Link>
+            <span className="h-4 w-px bg-border"></span>
+            <span className="text-sm text-muted-foreground">Welcome, {user?.name}</span>
+            <Button variant="outline" size="sm" onClick={handleLogout} data-testid="button-vendor-logout">Log Out</Button>
           </div>
         </div>
       </header>
