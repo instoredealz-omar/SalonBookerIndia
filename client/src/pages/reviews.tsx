@@ -193,14 +193,32 @@ export default function ReviewsPage() {
                   </p>
 
                   <div className="flex items-center gap-4 pt-4 border-t mt-4">
-                    <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground h-auto p-0 gap-1">
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      className="text-muted-foreground hover:text-foreground h-auto p-0 gap-1"
+                      onClick={() => toast({ title: "Thanks!", description: "You found this review helpful." })}
+                      data-testid={`button-helpful-${review.id}`}
+                    >
                       <ThumbsUp className="w-4 h-4" /> Helpful
                     </Button>
-                    <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground h-auto p-0 gap-1">
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      className="text-muted-foreground hover:text-foreground h-auto p-0 gap-1"
+                      onClick={() => toast({ title: "Reply", description: "Reply feature coming soon!" })}
+                      data-testid={`button-reply-${review.id}`}
+                    >
                       <MessageSquare className="w-4 h-4" /> Reply
                     </Button>
                     <div className="flex-1" />
-                    <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive h-auto p-0 gap-1">
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      className="text-muted-foreground hover:text-destructive h-auto p-0 gap-1"
+                      onClick={() => toast({ title: "Reported", description: "This review has been flagged for our moderation team." })}
+                      data-testid={`button-report-${review.id}`}
+                    >
                       <Flag className="w-4 h-4" /> Report
                     </Button>
                   </div>

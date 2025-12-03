@@ -91,7 +91,7 @@ export default function NotificationsPage() {
               </Badge>
             )}
           </h1>
-          <Button variant="ghost" size="sm" onClick={markAllRead} className="text-muted-foreground">
+          <Button variant="ghost" size="sm" onClick={markAllRead} className="text-muted-foreground" data-testid="button-mark-all-read">
             Mark all as read
           </Button>
         </div>
@@ -149,7 +149,7 @@ export default function NotificationsPage() {
 
 function NotificationItem({ notification, icon, onDelete }: { notification: Notification, icon: React.ReactNode, onDelete: () => void }) {
   return (
-    <Card className={`transition-colors ${!notification.isRead ? 'bg-primary/5 border-primary/20' : 'hover:bg-secondary/20'}`}>
+    <Card className={`group transition-colors ${!notification.isRead ? 'bg-primary/5 border-primary/20' : 'hover:bg-secondary/20'}`} data-testid={`notification-${notification.id}`}>
       <CardContent className="p-4 flex gap-4">
         <div className={`h-10 w-10 rounded-full flex items-center justify-center shrink-0 ${!notification.isRead ? 'bg-background shadow-sm' : 'bg-muted'}`}>
           {icon}
@@ -165,7 +165,13 @@ function NotificationItem({ notification, icon, onDelete }: { notification: Noti
             {notification.message}
           </p>
         </div>
-        <Button variant="ghost" size="icon" className="h-6 w-6 -mt-1 -mr-1 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" onClick={onDelete}>
+        <Button 
+          variant="ghost" 
+          size="icon" 
+          className="h-6 w-6 -mt-1 -mr-1 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity hover:text-destructive" 
+          onClick={onDelete}
+          data-testid={`button-delete-notification-${notification.id}`}
+        >
           <XCircle className="w-4 h-4" />
         </Button>
       </CardContent>

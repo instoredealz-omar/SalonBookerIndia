@@ -10,11 +10,27 @@ import { Search, MoreHorizontal, Check, X, Shield, Users, Store, Image } from "l
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { BannerManagement } from "@/components/admin/BannerManagement";
+import { useLocation } from "wouter";
+import { useQueryClient } from "@tanstack/react-query";
+import { authApi } from "@/lib/api";
 
 export default function AdminDashboard() {
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
+  const queryClient = useQueryClient();
   const [vendors, setVendors] = useState<Vendor[]>(mockVendors);
   const [searchTerm, setSearchTerm] = useState("");
+
+  const handleLogout = async () => {
+    try {
+      await authApi.logout();
+      queryClient.invalidateQueries({ queryKey: ["auth"] });
+      toast({ title: "Logged out successfully" });
+      setLocation("/");
+    } catch (error) {
+      toast({ title: "Failed to log out", variant: "destructive" });
+    }
+  };
 
   const handleAction = (vendorName: string, action: "approved" | "blocked") => {
     toast({
@@ -36,7 +52,7 @@ export default function AdminDashboard() {
           </div>
           <div className="flex items-center gap-4">
             <span className="text-sm text-muted-foreground">Super Admin</span>
-            <Button variant="outline" size="sm">Log Out</Button>
+            <Button variant="outline" size="sm" onClick={handleLogout} data-testid="button-admin-logout">Log Out</Button>
           </div>
         </div>
       </header>

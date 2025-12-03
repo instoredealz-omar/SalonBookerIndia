@@ -75,7 +75,7 @@ export default function Home() {
               <h2 className="font-serif text-3xl font-bold mb-2">Browse by Category</h2>
               <p className="text-muted-foreground">Find exactly what you need</p>
             </div>
-            <Button variant="ghost" className="text-primary-foreground">View all <ArrowRight className="w-4 h-4 ml-1" /></Button>
+            <Button variant="ghost" className="text-primary-foreground" onClick={() => setLocation("/search")} data-testid="button-view-all-categories">View all <ArrowRight className="w-4 h-4 ml-1" /></Button>
           </div>
           
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
@@ -129,7 +129,7 @@ export default function Home() {
             <p className="text-lg mb-8 opacity-80">
               Use code <span className="font-bold font-mono">GLOW20</span> at checkout. Valid for new customers only.
             </p>
-            <Button size="lg" variant="default">Book Now</Button>
+            <Button size="lg" variant="default" onClick={() => setLocation("/search")} data-testid="button-promo-book-now">Book Now</Button>
           </div>
           <div className="absolute right-0 top-0 bottom-0 w-1/2 bg-gradient-to-l from-primary/20 to-transparent hidden md:block" />
         </div>

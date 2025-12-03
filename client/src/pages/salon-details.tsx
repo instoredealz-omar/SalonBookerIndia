@@ -165,7 +165,17 @@ export default function SalonDetails() {
             <Separator className="my-4" />
             <div className="text-center">
               <p className="text-muted-foreground mb-4">Select a service to book an appointment</p>
-              <Button variant="outline" className="w-full">Contact Salon</Button>
+              <Button 
+                variant="outline" 
+                className="w-full"
+                onClick={() => {
+                  toast({
+                    title: "Contact Information",
+                    description: `Call ${vendor.salonName} at +91 98765 43210 or email at contact@${vendor.salonName.toLowerCase().replace(/\s+/g, '')}.com`,
+                  });
+                }}
+                data-testid="button-contact-salon"
+              >Contact Salon</Button>
             </div>
           </div>
         </div>

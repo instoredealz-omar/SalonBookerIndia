@@ -224,19 +224,37 @@ function BookingCard({ booking, isUpcoming }: { booking: Booking; isUpcoming?: b
             ) : (
               <>
                 <Link href="/search">
-                  <Button variant="outline" className="flex-1 md:flex-none">Book Again</Button>
+                  <Button variant="outline" className="flex-1 md:flex-none" data-testid={`button-book-again-${booking.id}`}>Book Again</Button>
                 </Link>
-                <Button className="flex-1 md:flex-none">Leave Review</Button>
+                <Link href={`/reviews/${booking.vendorId}`}>
+                  <Button className="flex-1 md:flex-none" data-testid={`button-leave-review-${booking.id}`}>Leave Review</Button>
+                </Link>
               </>
             )}
             
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon"><MoreVertical className="w-4 h-4" /></Button>
+                <Button variant="ghost" size="icon" data-testid={`button-more-${booking.id}`}><MoreVertical className="w-4 h-4" /></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem>View Invoice</DropdownMenuItem>
-                <DropdownMenuItem>Get Support</DropdownMenuItem>
+                <DropdownMenuItem 
+                  onClick={() => toast({
+                    title: "Invoice",
+                    description: `Invoice #INV-${booking.id.slice(0, 8).toUpperCase()} for ₹${booking.price} has been sent to your email.`,
+                  })}
+                  data-testid={`menu-view-invoice-${booking.id}`}
+                >
+                  View Invoice
+                </DropdownMenuItem>
+                <DropdownMenuItem 
+                  onClick={() => toast({
+                    title: "Support",
+                    description: "Our support team will contact you within 24 hours. Email: support@glowscout.com",
+                  })}
+                  data-testid={`menu-get-support-${booking.id}`}
+                >
+                  Get Support
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

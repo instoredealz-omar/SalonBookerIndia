@@ -30,6 +30,7 @@ function Router() {
       <Route path="/bookings" component={MyBookings} />
       <Route path="/salon/:id" component={SalonDetails} />
       <Route path="/reviews" component={ReviewsPage} />
+      <Route path="/reviews/:id" component={ReviewsPage} />
       <Route path="/notifications" component={NotificationsPage} />
       <Route path="/profile" component={ProfileSettings} />
       
