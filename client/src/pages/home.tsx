@@ -3,20 +3,22 @@ import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Search, MapPin, ArrowRight, Sparkles } from "lucide-react";
-import { mockVendors } from "@/lib/mockData";
 import { SalonCard } from "@/components/SalonCard";
 import { Badge } from "@/components/ui/badge";
 import heroImage from "@assets/generated_images/close_up_of_a_woman_with_glowing_skin_and_beautiful_hair.png";
-import { UpgradePrompt } from "@/components/UpgradePrompt";
+import { useQuery } from "@tanstack/react-query";
+import { vendorApi, type Vendor } from "@/lib/api";
 
 export default function Home() {
   const [, setLocation] = useLocation();
+  
+  const { data: vendors = [] } = useQuery({
+    queryKey: ["vendors"],
+    queryFn: () => vendorApi.getAll(),
+  });
 
   return (
     <Layout>
-      <div className="fixed bottom-6 right-6 z-50">
-        <UpgradePrompt />
-      </div>
       {/* Hero Section */}
       <section className="relative h-[600px] w-full overflow-hidden flex items-center">
         <div className="absolute inset-0 z-0">
@@ -105,7 +107,7 @@ export default function Home() {
           </div>
           
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {mockVendors.map((vendor) => (
+            {vendors.map((vendor) => (
               <SalonCard key={vendor.id} vendor={vendor} />
             ))}
           </div>
