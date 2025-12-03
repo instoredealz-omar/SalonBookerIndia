@@ -7,7 +7,29 @@ import { SalonCard } from "@/components/SalonCard";
 import { Badge } from "@/components/ui/badge";
 import heroImage from "@assets/generated_images/close_up_of_a_woman_with_glowing_skin_and_beautiful_hair.png";
 import { useQuery } from "@tanstack/react-query";
-import { vendorApi, type Vendor } from "@/lib/api";
+import { vendorApi, categoryApi, type Vendor } from "@/lib/api";
+
+const categoryEmojis: Record<string, string> = {
+  "Hair Care": "💇‍♀️",
+  "Skincare": "✨",
+  "Makeup": "💄",
+  "Nails": "💅",
+  "Massage": "💆",
+  "Men's Grooming": "🧔",
+  "Facial": "🧖‍♀️",
+  "Hair": "💇",
+  "Spa": "🧘‍♀️",
+  "Waxing": "🌸",
+  "Threading": "✂️",
+  "Bridal": "👰",
+  "Hair Color": "🎨",
+  "Hair Treatment": "💆‍♀️",
+  "Body Treatment": "🛁",
+};
+
+const getEmoji = (category: string): string => {
+  return categoryEmojis[category] || "✨";
+};
 
 export default function Home() {
   const [, setLocation] = useLocation();
@@ -15,6 +37,11 @@ export default function Home() {
   const { data: vendors = [] } = useQuery({
     queryKey: ["vendors"],
     queryFn: () => vendorApi.getAll(),
+  });
+
+  const { data: categories = [] } = useQuery({
+    queryKey: ["categories"],
+    queryFn: () => categoryApi.getAll(),
   });
 
   return (
@@ -79,24 +106,25 @@ export default function Home() {
           </div>
           
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
-            {["Hair Care", "Skincare", "Makeup", "Nails", "Massage", "Men's Grooming"].map((cat) => (
-              <div 
-                key={cat} 
-                className="group cursor-pointer bg-card hover:bg-primary/10 transition-colors p-6 rounded-xl border flex flex-col items-center justify-center gap-3 text-center h-40 shadow-sm hover:shadow-md"
-                onClick={() => setLocation(`/search?category=${encodeURIComponent(cat)}`)}
-                data-testid={`category-${cat.toLowerCase().replace(/\s+/g, '-')}`}
-              >
-                <div className="w-12 h-12 rounded-full bg-secondary flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">
-                  {cat === "Hair Care" && "💇‍♀️"}
-                  {cat === "Skincare" && "✨"}
-                  {cat === "Makeup" && "💄"}
-                  {cat === "Nails" && "💅"}
-                  {cat === "Massage" && "💆"}
-                  {cat === "Men's Grooming" && "🧔"}
+            {categories.length > 0 ? (
+              categories.map((cat) => (
+                <div 
+                  key={cat} 
+                  className="group cursor-pointer bg-card hover:bg-primary/10 transition-colors p-6 rounded-xl border flex flex-col items-center justify-center gap-3 text-center h-40 shadow-sm hover:shadow-md"
+                  onClick={() => setLocation(`/search?category=${encodeURIComponent(cat)}`)}
+                  data-testid={`category-${cat.toLowerCase().replace(/\s+/g, '-')}`}
+                >
+                  <div className="w-12 h-12 rounded-full bg-secondary flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">
+                    {getEmoji(cat)}
+                  </div>
+                  <span className="font-medium">{cat}</span>
                 </div>
-                <span className="font-medium">{cat}</span>
+              ))
+            ) : (
+              <div className="col-span-full text-center text-muted-foreground py-8">
+                No categories available yet
               </div>
-            ))}
+            )}
           </div>
         </div>
       </section>

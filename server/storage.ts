@@ -27,6 +27,7 @@ export interface IStorage {
   // Services
   getService(id: string): Promise<Service | undefined>;
   getServicesByVendorId(vendorId: string): Promise<Service[]>;
+  getAllCategories(): Promise<string[]>;
   createService(service: InsertService): Promise<Service>;
   updateService(id: string, service: Partial<InsertService>): Promise<Service | undefined>;
   deleteService(id: string): Promise<void>;
@@ -106,6 +107,11 @@ export class DatabaseStorage implements IStorage {
 
   async getServicesByVendorId(vendorId: string): Promise<Service[]> {
     return await db.select().from(services).where(eq(services.vendorId, vendorId));
+  }
+
+  async getAllCategories(): Promise<string[]> {
+    const result = await db.selectDistinct({ category: services.category }).from(services);
+    return result.map(r => r.category);
   }
 
   async createService(service: InsertService): Promise<Service> {

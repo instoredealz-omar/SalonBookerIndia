@@ -149,6 +149,15 @@ export const vendorApi = {
   },
 };
 
+// Category API
+export const categoryApi = {
+  async getAll() {
+    const res = await fetch("/api/categories");
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<string[]>;
+  },
+};
+
 // Service API
 export const serviceApi = {
   async getByVendorId(vendorId: string) {

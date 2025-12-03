@@ -186,6 +186,15 @@ export async function registerRoutes(
 
   // ============ Service Routes ============
   
+  app.get("/api/categories", async (req, res) => {
+    try {
+      const categories = await storage.getAllCategories();
+      res.json(categories);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   app.get("/api/vendors/:vendorId/services", async (req, res) => {
     try {
       const services = await storage.getServicesByVendorId(req.params.vendorId);
