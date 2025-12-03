@@ -274,6 +274,14 @@ export const bookingApi = {
     return res.json() as Promise<Booking[]>;
   },
 
+  async getByVendorId(vendorId: string) {
+    const res = await fetch(`/api/vendors/${vendorId}/bookings`, {
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<Booking[]>;
+  },
+
   async create(data: { vendorId: string; serviceId: string; date: string; time: string; price: number }) {
     const res = await fetch("/api/bookings", {
       method: "POST",

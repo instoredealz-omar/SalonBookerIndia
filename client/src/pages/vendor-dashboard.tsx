@@ -14,13 +14,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/lib/AuthContext";
-import { Calendar, momentLocalizer, Views } from "react-big-calendar";
+import { Calendar as BigCalendar, momentLocalizer, Views } from "react-big-calendar";
 import moment from "moment";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-const localizer = momentLocalizer(moment);
+const mLocalizer = momentLocalizer(moment);
 
 const chartData = [
   { name: 'Mon', bookings: 4 },
@@ -83,12 +83,13 @@ export default function VendorDashboard() {
   });
 
   const { data: bookings = [], isLoading: bookingsLoading } = useQuery({
-    queryKey: ["bookings"],
+    queryKey: ["bookings", "vendor"],
     queryFn: () => bookingApi.getAll(),
+    enabled: !!vendor?.id,
   });
 
   const { data: blockedSlots = [] } = useQuery({
-    queryKey: ["blocked-slots"],
+    queryKey: ["blocked-slots", "vendor"],
     queryFn: () => blockedSlotApi.getAll(),
     enabled: !!vendor?.id,
   });
@@ -97,7 +98,7 @@ export default function VendorDashboard() {
     mutationFn: (data: { date: string; time: string; reason?: string; isRecurring?: boolean; recurringDay?: number }) =>
       blockedSlotApi.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["blocked-slots"] });
+      queryClient.invalidateQueries({ queryKey: ["blocked-slots", "vendor"] });
       setBlockTimeOpen(false);
       setBlockSlotForm({ date: "", time: "", reason: "", isRecurring: false, recurringDay: 0 });
       toast({ title: "Time Blocked", description: "The time slot has been blocked successfully." });
@@ -110,7 +111,7 @@ export default function VendorDashboard() {
   const deleteBlockedSlotMutation = useMutation({
     mutationFn: (id: string) => blockedSlotApi.delete(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["blocked-slots"] });
+      queryClient.invalidateQueries({ queryKey: ["blocked-slots", "vendor"] });
       toast({ title: "Block Removed", description: "The blocked time slot has been removed." });
     },
     onError: (error: any) => {
@@ -122,14 +123,14 @@ export default function VendorDashboard() {
     mutationFn: ({ id, status }: { id: string; status: "confirmed" | "rejected" }) => 
       bookingApi.updateStatus(id, status),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["bookings"] });
+      queryClient.invalidateQueries({ queryKey: ["bookings", "vendor"] });
       toast({
         title: "Booking Updated",
         description: "The booking status has been updated successfully.",
       });
     },
     onError: (error: any) => {
-      queryClient.invalidateQueries({ queryKey: ["bookings"] });
+      queryClient.invalidateQueries({ queryKey: ["bookings", "vendor"] });
       toast({
         title: "Error",
         description: error.message || "Failed to update booking status. Please try again.",
@@ -378,7 +379,7 @@ export default function VendorDashboard() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Bookings</CardTitle>
-              <Calendar className="h-4 w-4 text-muted-foreground" />
+              <CalendarIcon className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold" data-testid="text-bookings-count">{bookings.length}</div>
@@ -495,8 +496,8 @@ export default function VendorDashboard() {
           </CardHeader>
           <CardContent>
             <div className="h-[500px]">
-              <Calendar
-                localizer={localizer}
+              <BigCalendar
+                localizer={mLocalizer}
                 events={calendarEvents}
                 startAccessor="start"
                 endAccessor="end"

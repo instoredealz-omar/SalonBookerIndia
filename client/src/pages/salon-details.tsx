@@ -10,7 +10,7 @@ import { useState } from "react";
 import { format, addDays } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { vendorApi, serviceApi, reviewApi, bookingApi, type Service } from "@/lib/api";
+import { vendorApi, serviceApi, reviewApi, bookingApi, blockedSlotApi, type Service } from "@/lib/api";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function SalonDetails() {
@@ -191,6 +191,12 @@ function ServiceItem({ service, vendorId, salonName }: { service: Service; vendo
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
 
+  const { data: blockedSlots = [] } = useQuery({
+    queryKey: ["blocked-slots", vendorId],
+    queryFn: () => blockedSlotApi.getByVendorId(vendorId),
+    enabled: open,
+  });
+
   const bookingMutation = useMutation({
     mutationFn: (data: { vendorId: string; serviceId: string; date: string; time: string; price: number }) => 
       bookingApi.create(data),
@@ -223,7 +229,20 @@ function ServiceItem({ service, vendorId, salonName }: { service: Service; vendo
     });
   };
 
-  const timeSlots = ["10:00 AM", "11:00 AM", "1:00 PM", "2:30 PM", "4:00 PM", "5:30 PM"];
+  const allTimeSlots = ["9:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "1:00 PM", "2:00 PM", "3:00 PM", "4:00 PM", "5:00 PM", "6:00 PM"];
+  
+  const getAvailableTimeSlots = () => {
+    if (!selectedDate) return allTimeSlots;
+    
+    const selectedDateStr = format(selectedDate, "yyyy-MM-dd");
+    const blockedTimesForDate = blockedSlots
+      .filter(slot => slot.date === selectedDateStr)
+      .map(slot => slot.time);
+    
+    return allTimeSlots.filter(time => !blockedTimesForDate.includes(time));
+  };
+
+  const availableTimeSlots = getAvailableTimeSlots();
 
   return (
     <div className="flex justify-between items-center p-4 border rounded-lg hover:border-primary/50 transition-colors bg-card" data-testid={`service-${service.id}`}>
@@ -274,18 +293,24 @@ function ServiceItem({ service, vendorId, salonName }: { service: Service; vendo
             
             <div className="space-y-2">
               <h4 className="font-medium text-sm">Select Time</h4>
-              <div className="grid grid-cols-3 gap-2">
-                {timeSlots.map((time) => (
-                  <Button 
-                    key={time} 
-                    variant={selectedTime === time ? "default" : "outline"}
-                    className={selectedTime === time ? "" : "hover:border-primary/50"}
-                    onClick={() => setSelectedTime(time)}
-                  >
-                    {time}
-                  </Button>
-                ))}
-              </div>
+              {availableTimeSlots.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-4 text-center">
+                  No available time slots for this date. Please select another date.
+                </p>
+              ) : (
+                <div className="grid grid-cols-3 gap-2">
+                  {availableTimeSlots.map((time: string) => (
+                    <Button 
+                      key={time} 
+                      variant={selectedTime === time ? "default" : "outline"}
+                      className={selectedTime === time ? "" : "hover:border-primary/50"}
+                      onClick={() => setSelectedTime(time)}
+                    >
+                      {time}
+                    </Button>
+                  ))}
+                </div>
+              )}
             </div>
             
             <div className="bg-secondary/30 p-4 rounded-lg mt-2 space-y-2">
