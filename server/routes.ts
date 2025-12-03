@@ -314,11 +314,33 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Invalid status" });
       }
 
-      const booking = await storage.updateBookingStatus(req.params.id, status);
-      if (!booking) {
+      // Get the booking to check authorization
+      const existingBooking = await storage.getBooking(req.params.id);
+      if (!existingBooking) {
         return res.status(404).json({ error: "Booking not found" });
       }
 
+      const user = await storage.getUser(req.session.userId);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Authorization: customers can cancel their own bookings, vendors can confirm/reject their bookings
+      if (user.role === "customer") {
+        if (existingBooking.customerId !== user.id) {
+          return res.status(403).json({ error: "Not authorized to modify this booking" });
+        }
+        if (status !== "rejected") {
+          return res.status(403).json({ error: "Customers can only cancel bookings" });
+        }
+      } else if (user.role === "vendor") {
+        const vendor = await storage.getVendorByUserId(user.id);
+        if (!vendor || existingBooking.vendorId !== vendor.id) {
+          return res.status(403).json({ error: "Not authorized to modify this booking" });
+        }
+      }
+
+      const booking = await storage.updateBookingStatus(req.params.id, status);
       res.json(booking);
     } catch (error: any) {
       res.status(400).json({ error: error.message });

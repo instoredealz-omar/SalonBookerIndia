@@ -1,5 +1,4 @@
 import { Layout } from "@/components/layout/Layout";
-import { mockVendors } from "@/lib/mockData";
 import { SalonCard } from "@/components/SalonCard";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -8,9 +7,27 @@ import { Slider } from "@/components/ui/slider";
 import { Separator } from "@/components/ui/separator";
 import { Search, MapPin, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { vendorApi } from "@/lib/api";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function SearchResults() {
   const [priceRange, setPriceRange] = useState([5000]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [location, setLocation] = useState("Bangalore");
+
+  const { data: vendors = [], isLoading } = useQuery({
+    queryKey: ["vendors"],
+    queryFn: () => vendorApi.getAll(),
+  });
+
+  const filteredVendors = vendors.filter(vendor => {
+    const matchesLocation = !location || vendor.city.toLowerCase().includes(location.toLowerCase());
+    const matchesSearch = !searchQuery || 
+      vendor.salonName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      vendor.description.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesLocation && matchesSearch;
+  });
 
   return (
     <Layout>
@@ -18,54 +35,56 @@ export default function SearchResults() {
         <div className="container mx-auto px-4">
           <h1 className="font-serif text-3xl font-bold mb-4">Find Beauty Services</h1>
           
-          {/* Mobile Filter Toggle (Visible only on small screens) */}
           <div className="md:hidden mb-4">
-             <Button variant="outline" className="w-full flex gap-2">
-               <SlidersHorizontal className="w-4 h-4" /> Filters
-             </Button>
+            <Button variant="outline" className="w-full flex gap-2">
+              <SlidersHorizontal className="w-4 h-4" /> Filters
+            </Button>
           </div>
 
-          {/* Search Bar */}
           <div className="bg-card p-2 rounded-xl shadow-sm border flex flex-col md:flex-row gap-2 max-w-4xl">
-             <div className="relative flex-1">
-                <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input 
-                  placeholder="Location" 
-                  className="pl-9 border-transparent focus-visible:ring-0" 
-                  defaultValue="Bangalore"
-                />
-              </div>
-              <div className="h-px md:h-auto md:w-px bg-border" />
-              <div className="relative flex-[2]">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input 
-                  placeholder="Search for salons or services..." 
-                  className="pl-9 border-transparent focus-visible:ring-0" 
-                />
-              </div>
-              <Button className="md:w-32">Search</Button>
+            <div className="relative flex-1">
+              <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <Input 
+                placeholder="Location" 
+                className="pl-9 border-transparent focus-visible:ring-0" 
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                data-testid="input-location"
+              />
+            </div>
+            <div className="h-px md:h-auto md:w-px bg-border" />
+            <div className="relative flex-[2]">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <Input 
+                placeholder="Search for salons or services..." 
+                className="pl-9 border-transparent focus-visible:ring-0"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                data-testid="input-search"
+              />
+            </div>
+            <Button className="md:w-32" data-testid="button-search">Search</Button>
           </div>
         </div>
       </div>
 
       <div className="container mx-auto px-4 py-8 grid md:grid-cols-4 gap-8">
-        {/* Filters Sidebar */}
         <aside className="hidden md:block space-y-6">
           <div>
             <h3 className="font-medium mb-3">Sort By</h3>
             <div className="space-y-2">
-               <div className="flex items-center space-x-2">
-                  <Checkbox id="sort-pop" />
-                  <label htmlFor="sort-pop" className="text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Most Popular</label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <Checkbox id="sort-rating" />
-                  <label htmlFor="sort-rating" className="text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Highest Rated</label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <Checkbox id="sort-price-low" />
-                  <label htmlFor="sort-price-low" className="text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Price: Low to High</label>
-                </div>
+              <div className="flex items-center space-x-2">
+                <Checkbox id="sort-pop" />
+                <label htmlFor="sort-pop" className="text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Most Popular</label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <Checkbox id="sort-rating" />
+                <label htmlFor="sort-rating" className="text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Highest Rated</label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <Checkbox id="sort-price-low" />
+                <label htmlFor="sort-price-low" className="text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Price: Low to High</label>
+              </div>
             </div>
           </div>
           
@@ -74,18 +93,18 @@ export default function SearchResults() {
           <div>
             <h3 className="font-medium mb-3">Gender</h3>
             <div className="space-y-2">
-               <div className="flex items-center space-x-2">
-                  <Checkbox id="gender-women" />
-                  <label htmlFor="gender-women" className="text-sm leading-none">Women</label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <Checkbox id="gender-men" />
-                  <label htmlFor="gender-men" className="text-sm leading-none">Men</label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <Checkbox id="gender-unisex" />
-                  <label htmlFor="gender-unisex" className="text-sm leading-none">Unisex</label>
-                </div>
+              <div className="flex items-center space-x-2">
+                <Checkbox id="gender-women" />
+                <label htmlFor="gender-women" className="text-sm leading-none">Women</label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <Checkbox id="gender-men" />
+                <label htmlFor="gender-men" className="text-sm leading-none">Men</label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <Checkbox id="gender-unisex" />
+                <label htmlFor="gender-unisex" className="text-sm leading-none">Unisex</label>
+              </div>
             </div>
           </div>
 
@@ -109,34 +128,47 @@ export default function SearchResults() {
           <Separator />
           
           <div>
-             <h3 className="font-medium mb-3">Rating</h3>
-             <div className="space-y-2">
-               {[4, 3, 2].map((rating) => (
-                 <div key={rating} className="flex items-center space-x-2">
-                   <Checkbox id={`rating-${rating}`} />
-                   <label htmlFor={`rating-${rating}`} className="text-sm leading-none flex items-center">
-                     {rating}+ <span className="text-amber-400 ml-1">★</span>
-                   </label>
-                 </div>
-               ))}
-             </div>
+            <h3 className="font-medium mb-3">Rating</h3>
+            <div className="space-y-2">
+              {[4, 3, 2].map((rating) => (
+                <div key={rating} className="flex items-center space-x-2">
+                  <Checkbox id={`rating-${rating}`} />
+                  <label htmlFor={`rating-${rating}`} className="text-sm leading-none flex items-center">
+                    {rating}+ <span className="text-amber-400 ml-1">★</span>
+                  </label>
+                </div>
+              ))}
+            </div>
           </div>
         </aside>
 
-        {/* Results Grid */}
         <div className="md:col-span-3">
-           <div className="mb-4 flex justify-between items-center">
-             <p className="text-muted-foreground">Showing 3 results</p>
-           </div>
-           
-           <div className="grid md:grid-cols-2 gap-6">
-             {mockVendors.map((vendor) => (
-               <SalonCard key={vendor.id} vendor={vendor} />
-             ))}
-             {/* Duplicating for visual fullness in mockup */}
-             <SalonCard vendor={{...mockVendors[0], id: "v4", salonName: "Urban Oasis", isFeatured: false}} />
-             <SalonCard vendor={{...mockVendors[1], id: "v5", salonName: "Style Lounge", isFeatured: false}} />
-           </div>
+          <div className="mb-4 flex justify-between items-center">
+            <p className="text-muted-foreground" data-testid="text-results-count">
+              Showing {filteredVendors.length} results
+            </p>
+          </div>
+          
+          {isLoading ? (
+            <div className="grid md:grid-cols-2 gap-6">
+              {[1, 2, 3, 4].map(i => (
+                <Skeleton key={i} className="h-80 w-full rounded-xl" />
+              ))}
+            </div>
+          ) : filteredVendors.length === 0 ? (
+            <div className="text-center py-12 border rounded-lg border-dashed">
+              <p className="text-muted-foreground mb-4">No salons found matching your criteria</p>
+              <Button onClick={() => { setSearchQuery(""); setLocation(""); }}>
+                Clear Filters
+              </Button>
+            </div>
+          ) : (
+            <div className="grid md:grid-cols-2 gap-6">
+              {filteredVendors.map((vendor) => (
+                <SalonCard key={vendor.id} vendor={vendor} />
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </Layout>

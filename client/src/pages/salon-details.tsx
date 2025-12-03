@@ -1,39 +1,78 @@
 import { useParams } from "wouter";
 import { Layout } from "@/components/layout/Layout";
-import { mockVendors, Service } from "@/lib/mockData";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Star, MapPin, Clock, Calendar, Check } from "lucide-react";
+import { Star, MapPin, Clock, Check } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { useState } from "react";
 import { format, addDays } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { vendorApi, serviceApi, reviewApi, bookingApi, type Service } from "@/lib/api";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function SalonDetails() {
   const { id } = useParams();
-  const vendor = mockVendors.find(v => v.id === id);
   const { toast } = useToast();
+
+  const { data: vendor, isLoading: vendorLoading } = useQuery({
+    queryKey: ["vendors", id],
+    queryFn: () => vendorApi.getById(id!),
+    enabled: !!id,
+  });
+
+  const { data: services = [], isLoading: servicesLoading } = useQuery({
+    queryKey: ["services", id],
+    queryFn: () => serviceApi.getByVendorId(id!),
+    enabled: !!id,
+  });
+
+  const { data: reviews = [] } = useQuery({
+    queryKey: ["reviews", id],
+    queryFn: () => reviewApi.getByVendorId(id!),
+    enabled: !!id,
+  });
+
+  if (vendorLoading) {
+    return (
+      <Layout>
+        <div className="h-[40vh] w-full">
+          <Skeleton className="w-full h-full" />
+        </div>
+        <div className="container mx-auto px-4 py-8">
+          <Skeleton className="h-8 w-64 mb-4" />
+          <Skeleton className="h-32 w-full" />
+        </div>
+      </Layout>
+    );
+  }
 
   if (!vendor) return <div className="p-20 text-center">Salon not found</div>;
 
+  const defaultImage = "https://images.unsplash.com/photo-1560066984-138dadb4c035?w=800";
+
   return (
     <Layout>
-      {/* Header Image */}
       <div className="h-[40vh] w-full relative overflow-hidden">
         <img 
-          src={vendor.image} 
+          src={vendor.image || defaultImage} 
           alt={vendor.salonName} 
           className="w-full h-full object-cover"
         />
         <div className="absolute inset-0 bg-black/40" />
         <div className="absolute bottom-0 left-0 w-full p-8 bg-gradient-to-t from-black/80 to-transparent">
           <div className="container mx-auto text-white">
-            <h1 className="font-serif text-4xl md:text-5xl font-bold mb-2">{vendor.salonName}</h1>
+            <h1 className="font-serif text-4xl md:text-5xl font-bold mb-2" data-testid="text-salon-name">
+              {vendor.salonName}
+            </h1>
             <div className="flex items-center gap-4 text-sm md:text-base opacity-90">
               <span className="flex items-center gap-1"><MapPin className="w-4 h-4" /> {vendor.address}, {vendor.city}</span>
-              <span className="flex items-center gap-1"><Star className="w-4 h-4 text-amber-400 fill-current" /> {vendor.rating} ({vendor.reviewCount} reviews)</span>
+              <span className="flex items-center gap-1">
+                <Star className="w-4 h-4 text-amber-400 fill-current" /> 
+                {vendor.rating || 0} ({vendor.reviewCount || 0} reviews)
+              </span>
               <span className="flex items-center gap-1"><Clock className="w-4 h-4" /> Open today: 10:00 AM - 8:00 PM</span>
             </div>
           </div>
@@ -41,19 +80,34 @@ export default function SalonDetails() {
       </div>
 
       <div className="container mx-auto px-4 py-8 grid lg:grid-cols-3 gap-8">
-        {/* Left: Content */}
         <div className="lg:col-span-2 space-y-8">
           <Tabs defaultValue="services">
             <TabsList className="w-full justify-start bg-transparent border-b rounded-none h-auto p-0 mb-6">
-              <TabsTrigger value="services" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-4 py-2 text-lg">Services</TabsTrigger>
-              <TabsTrigger value="about" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-4 py-2 text-lg">About</TabsTrigger>
-              <TabsTrigger value="reviews" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-4 py-2 text-lg">Reviews</TabsTrigger>
+              <TabsTrigger value="services" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-4 py-2 text-lg">
+                Services
+              </TabsTrigger>
+              <TabsTrigger value="about" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-4 py-2 text-lg">
+                About
+              </TabsTrigger>
+              <TabsTrigger value="reviews" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-4 py-2 text-lg">
+                Reviews
+              </TabsTrigger>
             </TabsList>
             
             <TabsContent value="services" className="space-y-6">
-              {vendor.services.map(service => (
-                <ServiceItem key={service.id} service={service} salonName={vendor.salonName} />
-              ))}
+              {servicesLoading ? (
+                <div className="space-y-4">
+                  {[1, 2, 3].map(i => <Skeleton key={i} className="h-24 w-full" />)}
+                </div>
+              ) : services.length === 0 ? (
+                <div className="text-center py-12 text-muted-foreground">
+                  No services available yet
+                </div>
+              ) : (
+                services.map(service => (
+                  <ServiceItem key={service.id} service={service} vendorId={vendor.id} salonName={vendor.salonName} />
+                ))
+              )}
             </TabsContent>
             
             <TabsContent value="about">
@@ -70,16 +124,36 @@ export default function SalonDetails() {
             </TabsContent>
             
             <TabsContent value="reviews">
-              <div className="text-center py-12 bg-secondary/30 rounded-xl">
-                <h3 className="font-serif text-2xl mb-2">4.8/5 Rating</h3>
-                <p className="text-muted-foreground">Based on {vendor.reviewCount} verified reviews</p>
-                {/* Mock reviews list would go here */}
+              <div className="space-y-6">
+                <div className="text-center py-6 bg-secondary/30 rounded-xl">
+                  <h3 className="font-serif text-2xl mb-2">{vendor.rating || 0}/5 Rating</h3>
+                  <p className="text-muted-foreground">Based on {vendor.reviewCount || 0} verified reviews</p>
+                </div>
+                
+                {reviews.length === 0 ? (
+                  <p className="text-center text-muted-foreground py-8">No reviews yet</p>
+                ) : (
+                  <div className="space-y-4">
+                    {reviews.map(review => (
+                      <div key={review.id} className="border rounded-lg p-4" data-testid={`review-${review.id}`}>
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="font-medium">{review.customerName}</span>
+                          <div className="flex items-center gap-1 text-amber-500">
+                            {Array.from({ length: review.rating }).map((_, i) => (
+                              <Star key={i} className="w-4 h-4 fill-current" />
+                            ))}
+                          </div>
+                        </div>
+                        <p className="text-muted-foreground">{review.text}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </TabsContent>
           </Tabs>
         </div>
 
-        {/* Right: Booking Summary / Cart (Sticky) */}
         <div className="lg:col-span-1">
           <div className="sticky top-24 bg-card border rounded-xl shadow-sm p-6">
             <h3 className="font-serif text-xl font-bold mb-4">Opening Hours</h3>
@@ -100,24 +174,49 @@ export default function SalonDetails() {
   );
 }
 
-function ServiceItem({ service, salonName }: { service: Service, salonName: string }) {
+function ServiceItem({ service, vendorId, salonName }: { service: Service; vendorId: string; salonName: string }) {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
 
+  const bookingMutation = useMutation({
+    mutationFn: (data: { vendorId: string; serviceId: string; date: string; time: string; price: number }) => 
+      bookingApi.create(data),
+    onSuccess: () => {
+      setOpen(false);
+      queryClient.invalidateQueries({ queryKey: ["bookings"] });
+      toast({
+        title: "Booking Request Sent!",
+        description: `Your appointment for ${service.name} at ${salonName} is pending confirmation.`,
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Booking Failed",
+        description: error.message || "Please log in to book an appointment",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleBook = () => {
-    setOpen(false);
-    toast({
-      title: "Booking Request Sent!",
-      description: `Your appointment for ${service.name} at ${salonName} is pending confirmation.`,
+    if (!selectedDate || !selectedTime) return;
+    
+    bookingMutation.mutate({
+      vendorId,
+      serviceId: service.id,
+      date: format(selectedDate, "yyyy-MM-dd"),
+      time: selectedTime,
+      price: service.price,
     });
   };
 
   const timeSlots = ["10:00 AM", "11:00 AM", "1:00 PM", "2:30 PM", "4:00 PM", "5:30 PM"];
 
   return (
-    <div className="flex justify-between items-center p-4 border rounded-lg hover:border-primary/50 transition-colors bg-card">
+    <div className="flex justify-between items-center p-4 border rounded-lg hover:border-primary/50 transition-colors bg-card" data-testid={`service-${service.id}`}>
       <div className="flex-1">
         <div className="flex justify-between items-start mb-1">
           <h4 className="font-medium text-lg">{service.name}</h4>
@@ -132,7 +231,7 @@ function ServiceItem({ service, salonName }: { service: Service, salonName: stri
       
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger asChild>
-          <Button className="ml-4">Book</Button>
+          <Button className="ml-4" data-testid={`button-book-${service.id}`}>Book</Button>
         </DialogTrigger>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
@@ -196,7 +295,14 @@ function ServiceItem({ service, salonName }: { service: Service, salonName: stri
             </div>
           </div>
           <DialogFooter>
-            <Button onClick={handleBook} disabled={!selectedTime} className="w-full">Confirm Booking</Button>
+            <Button 
+              onClick={handleBook} 
+              disabled={!selectedTime || bookingMutation.isPending} 
+              className="w-full"
+              data-testid="button-confirm-booking"
+            >
+              {bookingMutation.isPending ? "Booking..." : "Confirm Booking"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

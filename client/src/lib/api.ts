@@ -121,6 +121,11 @@ export const vendorApi = {
     return res.json() as Promise<Vendor>;
   },
 
+  async getByUserId(userId: string) {
+    const vendors = await vendorApi.getAll();
+    return vendors.find(v => v.userId === userId);
+  },
+
   async create(data: { userId: string; salonName: string; address: string; city: string; description: string; image?: string; isFeatured?: boolean }) {
     const res = await fetch("/api/vendors", {
       method: "POST",

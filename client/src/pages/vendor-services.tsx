@@ -6,24 +6,154 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { mockVendors } from "@/lib/mockData";
 import { Plus, Pencil, Trash2, Clock } from "lucide-react";
 import { useState } from "react";
 import { Link } from "wouter";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { authApi, vendorApi, serviceApi, type Service } from "@/lib/api";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/hooks/use-toast";
 
 export default function VendorServices() {
-  const vendor = mockVendors[0]; // Mock current vendor
-  const [services, setServices] = useState(vendor.services);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [editService, setEditService] = useState<Service | null>(null);
+  
+  const [formData, setFormData] = useState({
+    name: "",
+    description: "",
+    price: "",
+    duration: "",
+    category: "",
+  });
+
+  const { data: user } = useQuery({
+    queryKey: ["auth", "me"],
+    queryFn: () => authApi.me(),
+  });
+
+  const { data: vendor, isLoading: vendorLoading } = useQuery({
+    queryKey: ["vendor", "current", user?.id],
+    queryFn: () => vendorApi.getByUserId(user!.id),
+    enabled: !!user?.id,
+  });
+
+  const { data: services = [], isLoading: servicesLoading } = useQuery({
+    queryKey: ["services", vendor?.id],
+    queryFn: () => serviceApi.getByVendorId(vendor!.id),
+    enabled: !!vendor?.id,
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (data: { vendorId: string; name: string; description: string; price: number; duration: number; category: string }) =>
+      serviceApi.create(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["services"] });
+      setOpen(false);
+      resetForm();
+      toast({ title: "Service Created", description: "Your new service has been added." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to create service.", variant: "destructive" });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Partial<Service> }) =>
+      serviceApi.update(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["services"] });
+      setOpen(false);
+      setEditService(null);
+      resetForm();
+      toast({ title: "Service Updated", description: "Your service has been updated." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update service.", variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => serviceApi.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["services"] });
+      toast({ title: "Service Deleted", description: "The service has been removed." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete service.", variant: "destructive" });
+    },
+  });
+
+  const resetForm = () => {
+    setFormData({ name: "", description: "", price: "", duration: "", category: "" });
+  };
+
+  const handleOpenEdit = (service: Service) => {
+    setEditService(service);
+    setFormData({
+      name: service.name,
+      description: service.description,
+      price: service.price.toString(),
+      duration: service.duration.toString(),
+      category: service.category,
+    });
+    setOpen(true);
+  };
+
+  const handleSubmit = () => {
+    if (!vendor) return;
+    
+    const data = {
+      vendorId: vendor.id,
+      name: formData.name,
+      description: formData.description,
+      price: parseInt(formData.price),
+      duration: parseInt(formData.duration),
+      category: formData.category,
+    };
+
+    if (editService) {
+      updateMutation.mutate({ id: editService.id, data });
+    } else {
+      createMutation.mutate(data);
+    }
+  };
+
+  if (vendorLoading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <div className="container mx-auto px-4 py-8">
+          <Skeleton className="h-8 w-64 mb-4" />
+          <Skeleton className="h-64 w-full" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!vendor) {
+    return (
+      <div className="min-h-screen bg-background">
+        <div className="container mx-auto px-4 py-8 text-center">
+          <h1 className="font-serif text-3xl font-bold mb-4">No Vendor Profile</h1>
+          <p className="text-muted-foreground mb-4">Please log in as a vendor to manage services.</p>
+          <Link href="/">
+            <Button>Go to Home</Button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b bg-card">
         <div className="container mx-auto px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2">
-             <div className="w-8 h-8 bg-primary rounded-md flex items-center justify-center font-serif font-bold text-white">
-               V
-             </div>
-             <span className="font-bold text-lg">Vendor Portal</span>
+            <div className="w-8 h-8 bg-primary rounded-md flex items-center justify-center font-serif font-bold text-white">
+              V
+            </div>
+            <span className="font-bold text-lg">Vendor Portal</span>
           </div>
           <div className="flex items-center gap-4">
             <Link href="/vendor" className="text-sm font-medium text-muted-foreground hover:text-foreground">Dashboard</Link>
@@ -41,107 +171,173 @@ export default function VendorServices() {
             <p className="text-muted-foreground">Add and edit the services you offer.</p>
           </div>
           
-          <Dialog>
+          <Dialog open={open} onOpenChange={(isOpen) => {
+            setOpen(isOpen);
+            if (!isOpen) {
+              setEditService(null);
+              resetForm();
+            }
+          }}>
             <DialogTrigger asChild>
-              <Button><Plus className="w-4 h-4 mr-2" /> Add New Service</Button>
+              <Button data-testid="button-add-service"><Plus className="w-4 h-4 mr-2" /> Add New Service</Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-[500px]">
               <DialogHeader>
-                <DialogTitle>Add New Service</DialogTitle>
+                <DialogTitle>{editService ? "Edit Service" : "Add New Service"}</DialogTitle>
               </DialogHeader>
               <div className="grid gap-4 py-4">
                 <div className="grid grid-cols-4 items-center gap-4">
                   <Label htmlFor="name" className="text-right">Name</Label>
-                  <Input id="name" placeholder="e.g. Gold Facial" className="col-span-3" />
+                  <Input 
+                    id="name" 
+                    placeholder="e.g. Gold Facial" 
+                    className="col-span-3"
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    data-testid="input-service-name"
+                  />
                 </div>
                 <div className="grid grid-cols-4 items-center gap-4">
                   <Label htmlFor="category" className="text-right">Category</Label>
-                  <Select>
-                    <SelectTrigger className="col-span-3">
+                  <Select value={formData.category} onValueChange={(value) => setFormData({ ...formData, category: value })}>
+                    <SelectTrigger className="col-span-3" data-testid="select-category">
                       <SelectValue placeholder="Select category" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="hair">Hair</SelectItem>
-                      <SelectItem value="skin">Skincare</SelectItem>
-                      <SelectItem value="makeup">Makeup</SelectItem>
-                      <SelectItem value="massage">Massage</SelectItem>
+                      <SelectItem value="Hair">Hair</SelectItem>
+                      <SelectItem value="Skincare">Skincare</SelectItem>
+                      <SelectItem value="Makeup">Makeup</SelectItem>
+                      <SelectItem value="Massage">Massage</SelectItem>
+                      <SelectItem value="Nails">Nails</SelectItem>
+                      <SelectItem value="Shaving">Shaving</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="grid grid-cols-4 items-center gap-4">
                   <Label htmlFor="price" className="text-right">Price (₹)</Label>
-                  <Input id="price" type="number" placeholder="1000" className="col-span-3" />
+                  <Input 
+                    id="price" 
+                    type="number" 
+                    placeholder="1000" 
+                    className="col-span-3"
+                    value={formData.price}
+                    onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+                    data-testid="input-price"
+                  />
                 </div>
                 <div className="grid grid-cols-4 items-center gap-4">
                   <Label htmlFor="duration" className="text-right">Duration</Label>
                   <div className="col-span-3 flex items-center gap-2">
-                    <Input id="duration" type="number" placeholder="60" />
+                    <Input 
+                      id="duration" 
+                      type="number" 
+                      placeholder="60"
+                      value={formData.duration}
+                      onChange={(e) => setFormData({ ...formData, duration: e.target.value })}
+                      data-testid="input-duration"
+                    />
                     <span className="text-sm text-muted-foreground">mins</span>
                   </div>
                 </div>
                 <div className="grid grid-cols-4 items-center gap-4">
                   <Label htmlFor="desc" className="text-right">Description</Label>
-                  <Textarea id="desc" placeholder="Service details..." className="col-span-3" />
+                  <Textarea 
+                    id="desc" 
+                    placeholder="Service details..." 
+                    className="col-span-3"
+                    value={formData.description}
+                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                    data-testid="input-description"
+                  />
                 </div>
               </div>
               <DialogFooter>
-                <Button type="submit">Save Service</Button>
+                <Button 
+                  onClick={handleSubmit}
+                  disabled={createMutation.isPending || updateMutation.isPending || !formData.name || !formData.price || !formData.duration || !formData.category}
+                  data-testid="button-save-service"
+                >
+                  {createMutation.isPending || updateMutation.isPending ? "Saving..." : "Save Service"}
+                </Button>
               </DialogFooter>
             </DialogContent>
           </Dialog>
         </div>
 
         <Card>
-           <CardHeader>
-             <CardTitle>Active Services</CardTitle>
-             <CardDescription>Manage pricing and duration for your listed services</CardDescription>
-           </CardHeader>
-           <CardContent>
-             <Table>
-               <TableHeader>
-                 <TableRow>
-                   <TableHead>Service Name</TableHead>
-                   <TableHead>Category</TableHead>
-                   <TableHead>Duration</TableHead>
-                   <TableHead>Price</TableHead>
-                   <TableHead className="text-right">Actions</TableHead>
-                 </TableRow>
-               </TableHeader>
-               <TableBody>
-                 {services.map((service) => (
-                   <TableRow key={service.id}>
-                     <TableCell>
-                       <div>
-                         <p className="font-medium">{service.name}</p>
-                         <p className="text-xs text-muted-foreground truncate max-w-[200px]">{service.description}</p>
-                       </div>
-                     </TableCell>
-                     <TableCell>
-                       <span className="capitalize px-2 py-1 bg-secondary rounded-md text-xs font-medium">
-                         {service.category}
-                       </span>
-                     </TableCell>
-                     <TableCell>
-                       <div className="flex items-center text-muted-foreground">
-                         <Clock className="w-3 h-3 mr-1" /> {service.duration} min
-                       </div>
-                     </TableCell>
-                     <TableCell className="font-bold">₹{service.price}</TableCell>
-                     <TableCell className="text-right">
-                       <div className="flex justify-end gap-2">
-                         <Button variant="ghost" size="icon" className="h-8 w-8">
-                           <Pencil className="w-4 h-4" />
-                         </Button>
-                         <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive/90 hover:bg-destructive/10">
-                           <Trash2 className="w-4 h-4" />
-                         </Button>
-                       </div>
-                     </TableCell>
-                   </TableRow>
-                 ))}
-               </TableBody>
-             </Table>
-           </CardContent>
+          <CardHeader>
+            <CardTitle>Active Services</CardTitle>
+            <CardDescription>Manage pricing and duration for your listed services</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {servicesLoading ? (
+              <div className="space-y-4">
+                {[1, 2, 3].map(i => <Skeleton key={i} className="h-16" />)}
+              </div>
+            ) : services.length === 0 ? (
+              <div className="text-center py-12 text-muted-foreground">
+                <p>No services yet. Add your first service to get started!</p>
+              </div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Service Name</TableHead>
+                    <TableHead>Category</TableHead>
+                    <TableHead>Duration</TableHead>
+                    <TableHead>Price</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {services.map((service) => (
+                    <TableRow key={service.id} data-testid={`service-row-${service.id}`}>
+                      <TableCell>
+                        <div>
+                          <p className="font-medium">{service.name}</p>
+                          <p className="text-xs text-muted-foreground truncate max-w-[200px]">{service.description}</p>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <span className="capitalize px-2 py-1 bg-secondary rounded-md text-xs font-medium">
+                          {service.category}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center text-muted-foreground">
+                          <Clock className="w-3 h-3 mr-1" /> {service.duration} min
+                        </div>
+                      </TableCell>
+                      <TableCell className="font-bold">₹{service.price}</TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-2">
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-8 w-8"
+                            onClick={() => handleOpenEdit(service)}
+                            data-testid={`button-edit-${service.id}`}
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </Button>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-8 w-8 text-destructive hover:text-destructive/90 hover:bg-destructive/10"
+                            onClick={() => deleteMutation.mutate(service.id)}
+                            disabled={deleteMutation.isPending}
+                            data-testid={`button-delete-${service.id}`}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
         </Card>
       </main>
     </div>
