@@ -16,6 +16,8 @@ import ProfileSettings from "@/pages/profile";
 import VendorDashboard from "@/pages/vendor-dashboard";
 import VendorServices from "@/pages/vendor-services";
 import VendorCalendar from "@/pages/vendor-calendar";
+import VendorPromotions from "@/pages/vendor-promotions";
+import VendorInsights from "@/pages/vendor-insights";
 import AdminDashboard from "@/pages/admin-dashboard";
 import LoginPage from "@/pages/login";
 import RegisterPage from "@/pages/register";
@@ -39,6 +41,8 @@ function Router() {
       <Route path="/vendor/bookings" component={VendorDashboard} />
       <Route path="/vendor/services" component={VendorServices} />
       <Route path="/vendor/calendar" component={VendorCalendar} />
+      <Route path="/vendor/promotions" component={VendorPromotions} />
+      <Route path="/vendor/insights" component={VendorInsights} />
       
       {/* Admin Routes */}
       <Route path="/admin" component={AdminDashboard} /> 

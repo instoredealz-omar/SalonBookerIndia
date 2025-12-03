@@ -7,7 +7,11 @@ import {
   insertServiceSchema, 
   insertBookingSchema, 
   insertReviewSchema,
-  insertBannerSchema 
+  insertBannerSchema,
+  insertPromotionSchema,
+  insertFeaturedSlotSchema,
+  insertFeaturedOrderSchema,
+  insertVendorPlanSchema
 } from "@shared/schema";
 import bcrypt from "bcrypt";
 
@@ -538,6 +542,358 @@ export async function registerRoutes(
       res.json(commissions);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ============ Promotions Routes ============
+  
+  app.get("/api/promotions", async (req, res) => {
+    try {
+      const city = req.query.city as string | undefined;
+      const promotions = await storage.getActivePromotions(city);
+      
+      const enrichedPromotions = await Promise.all(
+        promotions.map(async (promo) => {
+          const vendor = await storage.getVendor(promo.vendorId);
+          return { ...promo, vendorName: vendor?.salonName, vendorImage: vendor?.image };
+        })
+      );
+      
+      res.json(enrichedPromotions);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/promotions/:id", async (req, res) => {
+    try {
+      const promo = await storage.getPromotion(req.params.id);
+      if (!promo) {
+        return res.status(404).json({ error: "Promotion not found" });
+      }
+      
+      const vendor = await storage.getVendor(promo.vendorId);
+      res.json({ ...promo, vendorName: vendor?.salonName, vendorImage: vendor?.image });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/vendors/:vendorId/promotions", async (req, res) => {
+    try {
+      const promotions = await storage.getPromotionsByVendorId(req.params.vendorId);
+      res.json(promotions);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/promotions", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const user = await storage.getUser(req.session.userId);
+      if (user?.role !== "vendor") {
+        return res.status(403).json({ error: "Vendor access required" });
+      }
+
+      const vendor = await storage.getVendorByUserId(user.id);
+      if (!vendor) {
+        return res.status(404).json({ error: "Vendor profile not found" });
+      }
+
+      const validatedData = insertPromotionSchema.parse({
+        ...req.body,
+        vendorId: vendor.id,
+      });
+
+      const promo = await storage.createPromotion(validatedData);
+      res.status(201).json(promo);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  app.patch("/api/promotions/:id", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const user = await storage.getUser(req.session.userId);
+      if (user?.role !== "vendor") {
+        return res.status(403).json({ error: "Vendor access required" });
+      }
+
+      const vendor = await storage.getVendorByUserId(user.id);
+      const promo = await storage.getPromotion(req.params.id);
+      
+      if (!promo || promo.vendorId !== vendor?.id) {
+        return res.status(403).json({ error: "Not authorized to modify this promotion" });
+      }
+
+      const updated = await storage.updatePromotion(req.params.id, req.body);
+      res.json(updated);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  app.delete("/api/promotions/:id", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const user = await storage.getUser(req.session.userId);
+      if (user?.role !== "vendor") {
+        return res.status(403).json({ error: "Vendor access required" });
+      }
+
+      const vendor = await storage.getVendorByUserId(user.id);
+      const promo = await storage.getPromotion(req.params.id);
+      
+      if (!promo || promo.vendorId !== vendor?.id) {
+        return res.status(403).json({ error: "Not authorized to delete this promotion" });
+      }
+
+      await storage.deletePromotion(req.params.id);
+      res.status(204).send();
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/promotions/:id/track", async (req, res) => {
+    try {
+      const { action } = req.body;
+      if (!["impression", "click", "redemption"].includes(action)) {
+        return res.status(400).json({ error: "Invalid action" });
+      }
+
+      const field = action === "impression" ? "impressions" : action === "click" ? "clicks" : "redemptions";
+      await storage.incrementPromoStats(req.params.id, field);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ============ Featured Placements Routes ============
+  
+  app.get("/api/featured-slots", async (req, res) => {
+    try {
+      const slots = await storage.getAllFeaturedSlots();
+      res.json(slots);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/featured-vendors", async (req, res) => {
+    try {
+      const { slotType, city, category } = req.query;
+      const vendorIds = await storage.getActiveFeaturedVendors(
+        slotType as string || "homepage_top",
+        city as string | undefined,
+        category as string | undefined
+      );
+      
+      const vendors = await Promise.all(
+        vendorIds.map(async (id) => {
+          const vendor = await storage.getVendor(id);
+          if (vendor) {
+            const stats = await storage.getVendorRatingStats(id);
+            return { ...vendor, ...stats };
+          }
+          return null;
+        })
+      );
+      
+      res.json(vendors.filter(Boolean));
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/featured-slots", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const user = await storage.getUser(req.session.userId);
+      if (user?.role !== "admin") {
+        return res.status(403).json({ error: "Admin access required" });
+      }
+
+      const validatedData = insertFeaturedSlotSchema.parse(req.body);
+      const slot = await storage.createFeaturedSlot(validatedData);
+      res.status(201).json(slot);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  app.patch("/api/featured-slots/:id", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const user = await storage.getUser(req.session.userId);
+      if (user?.role !== "admin") {
+        return res.status(403).json({ error: "Admin access required" });
+      }
+
+      const slot = await storage.updateFeaturedSlot(req.params.id, req.body);
+      if (!slot) {
+        return res.status(404).json({ error: "Slot not found" });
+      }
+
+      res.json(slot);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  app.delete("/api/featured-slots/:id", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const user = await storage.getUser(req.session.userId);
+      if (user?.role !== "admin") {
+        return res.status(403).json({ error: "Admin access required" });
+      }
+
+      await storage.deleteFeaturedSlot(req.params.id);
+      res.status(204).send();
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/vendors/:vendorId/featured-orders", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const orders = await storage.getFeaturedOrdersByVendorId(req.params.vendorId);
+      res.json(orders);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/featured-orders", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const user = await storage.getUser(req.session.userId);
+      if (user?.role !== "vendor") {
+        return res.status(403).json({ error: "Vendor access required" });
+      }
+
+      const vendor = await storage.getVendorByUserId(user.id);
+      if (!vendor) {
+        return res.status(404).json({ error: "Vendor profile not found" });
+      }
+
+      const validatedData = insertFeaturedOrderSchema.parse({
+        ...req.body,
+        vendorId: vendor.id,
+      });
+
+      const order = await storage.createFeaturedOrder(validatedData);
+      res.status(201).json(order);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  // ============ Vendor Insights Routes ============
+  
+  app.get("/api/vendor/insights", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const user = await storage.getUser(req.session.userId);
+      if (user?.role !== "vendor") {
+        return res.status(403).json({ error: "Vendor access required" });
+      }
+
+      const vendor = await storage.getVendorByUserId(user.id);
+      if (!vendor) {
+        return res.status(404).json({ error: "Vendor profile not found" });
+      }
+
+      const insights = await storage.getVendorInsights(vendor.id);
+      const plan = await storage.getVendorPlan(vendor.id);
+      
+      res.json({ ...insights, plan: plan || { planType: "free" } });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/vendor/plan", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const user = await storage.getUser(req.session.userId);
+      if (user?.role !== "vendor") {
+        return res.status(403).json({ error: "Vendor access required" });
+      }
+
+      const vendor = await storage.getVendorByUserId(user.id);
+      if (!vendor) {
+        return res.status(404).json({ error: "Vendor profile not found" });
+      }
+
+      const plan = await storage.getVendorPlan(vendor.id);
+      res.json(plan || { planType: "free", status: "active" });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/vendor/plan", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const user = await storage.getUser(req.session.userId);
+      if (user?.role !== "vendor") {
+        return res.status(403).json({ error: "Vendor access required" });
+      }
+
+      const vendor = await storage.getVendorByUserId(user.id);
+      if (!vendor) {
+        return res.status(404).json({ error: "Vendor profile not found" });
+      }
+
+      const validatedData = insertVendorPlanSchema.parse({
+        ...req.body,
+        vendorId: vendor.id,
+        startDate: new Date().toISOString().split('T')[0],
+      });
+
+      const plan = await storage.createVendorPlan(validatedData);
+      res.status(201).json(plan);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
     }
   });
 

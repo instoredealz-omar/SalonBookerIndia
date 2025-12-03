@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, DollarSign, Users, Clock, CheckCircle, XCircle, Upload, Star, Settings, CalendarOff } from "lucide-react";
+import { Calendar, DollarSign, Users, Clock, CheckCircle, XCircle, Upload, Star, Settings, CalendarOff, Tag, BarChart2 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { authApi, vendorApi, serviceApi, bookingApi, type Booking } from "@/lib/api";
@@ -179,6 +179,8 @@ export default function VendorDashboard() {
           <div className="flex items-center gap-4">
             <Link href="/vendor" className="text-sm font-medium text-foreground">Dashboard</Link>
             <Link href="/vendor/services" className="text-sm font-medium text-muted-foreground hover:text-foreground">Services</Link>
+            <Link href="/vendor/promotions" className="text-sm font-medium text-muted-foreground hover:text-foreground">Promotions</Link>
+            <Link href="/vendor/insights" className="text-sm font-medium text-muted-foreground hover:text-foreground">Insights</Link>
             <span className="h-4 w-px bg-border"></span>
             <span className="text-sm text-muted-foreground">Welcome, {user?.name}</span>
             <Button variant="outline" size="sm">Log Out</Button>
@@ -359,6 +361,22 @@ export default function VendorDashboard() {
                   data-testid="button-view-reviews"
                 >
                   <Star className="w-4 h-4 mr-2" /> View Reviews
+                </Button>
+                <Button 
+                  variant="outline" 
+                  className="w-full justify-start"
+                  onClick={() => setLocation("/vendor/promotions")}
+                  data-testid="button-manage-promotions"
+                >
+                  <Tag className="w-4 h-4 mr-2" /> Manage Promotions
+                </Button>
+                <Button 
+                  variant="outline" 
+                  className="w-full justify-start"
+                  onClick={() => setLocation("/vendor/insights")}
+                  data-testid="button-view-insights"
+                >
+                  <BarChart2 className="w-4 h-4 mr-2" /> Business Insights
                 </Button>
                 <Button 
                   variant="outline" 

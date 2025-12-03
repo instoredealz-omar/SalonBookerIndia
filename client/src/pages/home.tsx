@@ -1,13 +1,15 @@
+import { useState, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, MapPin, ArrowRight, Sparkles } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Search, MapPin, ArrowRight, Sparkles, Tag, Percent, Package, Clock } from "lucide-react";
 import { SalonCard } from "@/components/SalonCard";
 import { Badge } from "@/components/ui/badge";
 import heroImage from "@assets/generated_images/close_up_of_a_woman_with_glowing_skin_and_beautiful_hair.png";
 import { useQuery } from "@tanstack/react-query";
-import { vendorApi, categoryApi, type Vendor } from "@/lib/api";
+import { vendorApi, categoryApi, promotionApi, type Vendor, type Promotion } from "@/lib/api";
 
 const categoryEmojis: Record<string, string> = {
   "Hair Care": "💇‍♀️",
@@ -43,6 +45,38 @@ export default function Home() {
     queryKey: ["categories"],
     queryFn: () => categoryApi.getAll(),
   });
+
+  const { data: promotions = [] } = useQuery({
+    queryKey: ["promotions"],
+    queryFn: () => promotionApi.getAll(),
+  });
+
+  const impressionsTrackedRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    promotions.forEach((promo) => {
+      if (!impressionsTrackedRef.current.has(promo.id)) {
+        impressionsTrackedRef.current.add(promo.id);
+        promotionApi.track(promo.id, "impression").catch(() => {});
+      }
+    });
+  }, [promotions]);
+
+  const formatDiscount = (promo: Promotion) => {
+    if (promo.discountType === "percent") {
+      return `${promo.discountValue}% off`;
+    } else if (promo.discountType === "flat") {
+      return `₹${promo.discountValue} off`;
+    } else {
+      return "Package Deal";
+    }
+  };
+
+  const getDiscountIcon = (type: string) => {
+    if (type === "percent") return Percent;
+    if (type === "flat") return Tag;
+    return Package;
+  };
 
   return (
     <Layout>
@@ -128,6 +162,84 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      {/* Hot Deals Section */}
+      {promotions.length > 0 && (
+        <section className="py-16 bg-gradient-to-r from-primary/5 to-secondary/10">
+          <div className="container mx-auto px-4">
+            <div className="flex justify-between items-end mb-8">
+              <div>
+                <Badge className="mb-2 bg-red-500/10 text-red-600 border-red-500/20">
+                  <Sparkles className="w-3 h-3 mr-1" /> Hot Deals
+                </Badge>
+                <h2 className="font-serif text-3xl font-bold">Special Offers</h2>
+                <p className="text-muted-foreground mt-1">Limited time deals from top salons</p>
+              </div>
+            </div>
+            
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {promotions.slice(0, 6).map((promo) => {
+                const Icon = getDiscountIcon(promo.discountType);
+                const daysLeft = Math.ceil((new Date(promo.endDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+                
+                return (
+                  <Card 
+                    key={promo.id} 
+                    className="group cursor-pointer hover:shadow-lg transition-all border-2 border-transparent hover:border-primary/20 overflow-hidden"
+                    onClick={() => {
+                      promotionApi.track(promo.id, "click");
+                      setLocation(`/salon/${promo.vendorId}`);
+                    }}
+                    data-testid={`promo-deal-${promo.id}`}
+                  >
+                    <CardContent className="p-0">
+                      <div className="relative">
+                        {promo.vendorImage && (
+                          <div className="h-32 overflow-hidden">
+                            <img 
+                              src={promo.vendorImage} 
+                              alt={promo.vendorName || "Salon"} 
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                            />
+                          </div>
+                        )}
+                        <div className="absolute top-3 right-3">
+                          <Badge className="bg-red-500 hover:bg-red-600 text-white font-bold">
+                            {formatDiscount(promo)}
+                          </Badge>
+                        </div>
+                      </div>
+                      <div className="p-4">
+                        <div className="flex items-start gap-3">
+                          <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                            <Icon className="w-5 h-5 text-primary" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <h3 className="font-semibold text-lg truncate">{promo.title}</h3>
+                            <p className="text-sm text-muted-foreground">{promo.vendorName}</p>
+                          </div>
+                        </div>
+                        <p className="text-sm text-muted-foreground mt-3 line-clamp-2">{promo.description}</p>
+                        <div className="flex items-center justify-between mt-4 pt-3 border-t">
+                          <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                            <Clock className="w-4 h-4" />
+                            <span>{daysLeft > 0 ? `${daysLeft} days left` : "Ending soon"}</span>
+                          </div>
+                          {promo.promoCode && (
+                            <Badge variant="outline" className="font-mono text-xs">
+                              {promo.promoCode}
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Featured Salons */}
       <section className="py-20">

@@ -83,6 +83,39 @@ export interface VendorCommissionStats {
   totalCommission: number;
 }
 
+export interface Promotion {
+  id: string;
+  vendorId: string;
+  title: string;
+  description: string;
+  discountType: "flat" | "percent" | "package";
+  discountValue: number;
+  minBookingValue?: number;
+  maxDiscount?: number;
+  startDate: string;
+  endDate: string;
+  status: "active" | "paused" | "expired";
+  promoCode?: string;
+  impressions: number;
+  clicks: number;
+  redemptions: number;
+  vendorName?: string;
+  vendorImage?: string;
+}
+
+export interface VendorInsights {
+  peakHours: string[];
+  topServices: { name: string; bookings: number }[];
+  retentionScore: number;
+  avgBookingValue: number;
+  totalBookings: number;
+  totalRevenue: number;
+  monthlyTrend: { month: string; bookings: number }[];
+  totalCustomers: number;
+  repeatCustomers: number;
+  plan: { planType: string; status?: string };
+}
+
 // Auth API
 export const authApi = {
   async register(data: { username: string; password: string; name: string; email: string; role?: "customer" | "vendor" | "admin" }) {
@@ -336,5 +369,97 @@ export const adminApi = {
     });
     if (!res.ok) throw new Error(await res.text());
     return res.json() as Promise<VendorCommissionStats[]>;
+  },
+};
+
+// Promotions API
+export const promotionApi = {
+  async getAll(city?: string) {
+    const url = city ? `/api/promotions?city=${encodeURIComponent(city)}` : "/api/promotions";
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<Promotion[]>;
+  },
+
+  async getById(id: string) {
+    const res = await fetch(`/api/promotions/${id}`);
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<Promotion>;
+  },
+
+  async getByVendorId(vendorId: string) {
+    const res = await fetch(`/api/vendors/${vendorId}/promotions`);
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<Promotion[]>;
+  },
+
+  async create(data: Omit<Promotion, "id" | "vendorId" | "impressions" | "clicks" | "redemptions">) {
+    const res = await fetch("/api/promotions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<Promotion>;
+  },
+
+  async update(id: string, data: Partial<Promotion>) {
+    const res = await fetch(`/api/promotions/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<Promotion>;
+  },
+
+  async delete(id: string) {
+    const res = await fetch(`/api/promotions/${id}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error(await res.text());
+  },
+
+  async track(id: string, action: "impression" | "click" | "redemption") {
+    const res = await fetch(`/api/promotions/${id}/track`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  },
+};
+
+// Vendor Insights API
+export const vendorInsightsApi = {
+  async getInsights() {
+    const res = await fetch("/api/vendor/insights", {
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<VendorInsights>;
+  },
+
+  async getPlan() {
+    const res = await fetch("/api/vendor/plan", {
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  },
+
+  async subscribePlan(planType: string, price: number) {
+    const res = await fetch("/api/vendor/plan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ planType, price }),
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
   },
 };

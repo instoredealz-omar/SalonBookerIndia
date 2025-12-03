@@ -6,9 +6,9 @@ import { z } from "zod";
 export const userRoleEnum = pgEnum("user_role", ["customer", "vendor", "admin"]);
 export const bookingStatusEnum = pgEnum("booking_status", ["pending", "confirmed", "rejected", "completed"]);
 export const promoTypeEnum = pgEnum("promo_type", ["flat", "percent", "package"]);
-export const promoStatusEnum = pgEnum("promo_status", ["active", "inactive", "expired"]);
-export const featuredSlotTypeEnum = pgEnum("featured_slot_type", ["top_picks", "recommended_category", "trending_area", "banner"]);
-export const vendorPlanTypeEnum = pgEnum("vendor_plan_type", ["free", "basic", "premium"]);
+export const promoStatusEnum = pgEnum("promo_status", ["active", "paused", "expired"]);
+export const featuredSlotTypeEnum = pgEnum("featured_slot_type", ["top_picks", "recommended_category", "trending_area", "banner", "homepage_top"]);
+export const vendorPlanTypeEnum = pgEnum("vendor_plan_type", ["free", "basic", "pro", "enterprise"]);
 export const vendorPlanStatusEnum = pgEnum("vendor_plan_status", ["active", "cancelled", "expired"]);
 
 export const users = pgTable("users", {
@@ -84,11 +84,11 @@ export const promotions = pgTable("promotions", {
   vendorId: varchar("vendor_id").notNull().references(() => vendors.id, { onDelete: "cascade" }),
   title: text("title").notNull(),
   description: text("description").notNull(),
-  promoType: promoTypeEnum("promo_type").notNull(),
-  value: integer("value").notNull(),
+  discountType: promoTypeEnum("discount_type").notNull(),
+  discountValue: integer("discount_value").notNull(),
   minBookingValue: integer("min_booking_value").default(0),
-  serviceCategory: text("service_category"),
-  daysOfWeek: text("days_of_week").array(),
+  maxDiscount: integer("max_discount").default(0),
+  promoCode: text("promo_code"),
   startDate: text("start_date").notNull(),
   endDate: text("end_date").notNull(),
   status: promoStatusEnum("status").notNull().default("active"),
