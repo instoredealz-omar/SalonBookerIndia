@@ -3,6 +3,8 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { AuthProvider } from "@/lib/AuthContext";
+import { ProtectedRoute, AuthRedirect, PublicRoute } from "@/components/ProtectedRoute";
 import NotFound from "@/pages/not-found";
 
 import Home from "@/pages/home";
@@ -25,27 +27,98 @@ import RegisterPage from "@/pages/register";
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={Home} />
-      <Route path="/login" component={LoginPage} />
-      <Route path="/register" component={RegisterPage} />
-      <Route path="/search" component={SearchResults} />
-      <Route path="/bookings" component={MyBookings} />
-      <Route path="/salon/:id" component={SalonDetails} />
-      <Route path="/reviews" component={ReviewsPage} />
-      <Route path="/reviews/:id" component={ReviewsPage} />
-      <Route path="/notifications" component={NotificationsPage} />
-      <Route path="/profile" component={ProfileSettings} />
+      {/* Public Routes - Anyone can access */}
+      <Route path="/">
+        <PublicRoute>
+          <Home />
+        </PublicRoute>
+      </Route>
+      <Route path="/login">
+        <AuthRedirect>
+          <LoginPage />
+        </AuthRedirect>
+      </Route>
+      <Route path="/register">
+        <AuthRedirect>
+          <RegisterPage />
+        </AuthRedirect>
+      </Route>
+      <Route path="/search">
+        <PublicRoute>
+          <SearchResults />
+        </PublicRoute>
+      </Route>
+      <Route path="/salon/:id">
+        <PublicRoute>
+          <SalonDetails />
+        </PublicRoute>
+      </Route>
       
-      {/* Vendor Routes */}
-      <Route path="/vendor" component={VendorDashboard} />
-      <Route path="/vendor/bookings" component={VendorDashboard} />
-      <Route path="/vendor/services" component={VendorServices} />
-      <Route path="/vendor/calendar" component={VendorCalendar} />
-      <Route path="/vendor/promotions" component={VendorPromotions} />
-      <Route path="/vendor/insights" component={VendorInsights} />
+      {/* Customer Routes - Only customers can access */}
+      <Route path="/bookings">
+        <ProtectedRoute allowedRoles={["customer"]}>
+          <MyBookings />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/reviews">
+        <ProtectedRoute allowedRoles={["customer"]}>
+          <ReviewsPage />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/reviews/:id">
+        <ProtectedRoute allowedRoles={["customer"]}>
+          <ReviewsPage />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/notifications">
+        <ProtectedRoute allowedRoles={["customer"]}>
+          <NotificationsPage />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/profile">
+        <ProtectedRoute allowedRoles={["customer"]}>
+          <ProfileSettings />
+        </ProtectedRoute>
+      </Route>
       
-      {/* Admin Routes */}
-      <Route path="/admin" component={AdminDashboard} /> 
+      {/* Vendor Routes - Only vendors can access */}
+      <Route path="/vendor">
+        <ProtectedRoute allowedRoles={["vendor"]}>
+          <VendorDashboard />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/vendor/bookings">
+        <ProtectedRoute allowedRoles={["vendor"]}>
+          <VendorDashboard />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/vendor/services">
+        <ProtectedRoute allowedRoles={["vendor"]}>
+          <VendorServices />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/vendor/calendar">
+        <ProtectedRoute allowedRoles={["vendor"]}>
+          <VendorCalendar />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/vendor/promotions">
+        <ProtectedRoute allowedRoles={["vendor"]}>
+          <VendorPromotions />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/vendor/insights">
+        <ProtectedRoute allowedRoles={["vendor"]}>
+          <VendorInsights />
+        </ProtectedRoute>
+      </Route>
+      
+      {/* Admin Routes - Only admins can access */}
+      <Route path="/admin">
+        <ProtectedRoute allowedRoles={["admin"]}>
+          <AdminDashboard />
+        </ProtectedRoute>
+      </Route>
       
       <Route component={NotFound} />
     </Switch>
@@ -55,10 +128,12 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <Router />
-      </TooltipProvider>
+      <AuthProvider>
+        <TooltipProvider>
+          <Toaster />
+          <Router />
+        </TooltipProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

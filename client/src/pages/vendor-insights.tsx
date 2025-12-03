@@ -7,9 +7,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell } from 'recharts';
 import { Clock, TrendingUp, Users, DollarSign, Star, BarChart2, RefreshCw, Crown, Check } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { authApi, vendorApi, vendorInsightsApi, type VendorInsights } from "@/lib/api";
+import { vendorApi, vendorInsightsApi, type VendorInsights } from "@/lib/api";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/lib/AuthContext";
 
 const COLORS = ['hsl(var(--primary))', 'hsl(var(--secondary))', '#8884d8', '#82ca9d', '#ffc658'];
 
@@ -43,15 +44,11 @@ const plans = [
 export default function VendorInsightsPage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-
-  const { data: user } = useQuery({
-    queryKey: ["auth", "me"],
-    queryFn: () => authApi.me(),
-  });
+  const { user } = useAuth();
 
   const { data: vendor } = useQuery({
     queryKey: ["vendor", "current", user?.id],
-    queryFn: () => vendorApi.getByUserId(user!.id),
+    queryFn: () => user ? vendorApi.getByUserId(user.id) : Promise.resolve(undefined),
     enabled: !!user?.id,
   });
 

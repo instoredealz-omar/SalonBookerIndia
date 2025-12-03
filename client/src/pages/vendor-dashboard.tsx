@@ -6,13 +6,14 @@ import { Badge } from "@/components/ui/badge";
 import { Calendar, DollarSign, Users, Clock, CheckCircle, XCircle, Upload, Star, Settings, CalendarOff, Tag, BarChart2 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { authApi, vendorApi, serviceApi, bookingApi, type Booking } from "@/lib/api";
+import { vendorApi, serviceApi, bookingApi, type Booking } from "@/lib/api";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useAuth } from "@/lib/AuthContext";
 
 const chartData = [
   { name: 'Mon', bookings: 4 },
@@ -28,6 +29,7 @@ export default function VendorDashboard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [, setLocation] = useLocation();
+  const { user, logout } = useAuth();
   
   const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [uploadPhotosOpen, setUploadPhotosOpen] = useState(false);
@@ -41,14 +43,19 @@ export default function VendorDashboard() {
     description: "",
   });
 
-  const { data: user } = useQuery({
-    queryKey: ["auth", "me"],
-    queryFn: () => authApi.me(),
-  });
+  const handleLogout = async () => {
+    try {
+      await logout();
+      toast({ title: "Logged out successfully" });
+      setLocation("/login");
+    } catch (error) {
+      toast({ title: "Failed to log out", variant: "destructive" });
+    }
+  };
 
   const { data: vendor, isLoading: vendorLoading } = useQuery({
     queryKey: ["vendor", "current", user?.id],
-    queryFn: () => vendorApi.getByUserId(user!.id),
+    queryFn: () => user ? vendorApi.getByUserId(user.id) : Promise.resolve(undefined),
     enabled: !!user?.id,
   });
 
@@ -191,7 +198,7 @@ export default function VendorDashboard() {
             <Link href="/vendor/insights" className="text-sm font-medium text-muted-foreground hover:text-foreground">Insights</Link>
             <span className="h-4 w-px bg-border"></span>
             <span className="text-sm text-muted-foreground">Welcome, {user?.name}</span>
-            <Button variant="outline" size="sm">Log Out</Button>
+            <Button variant="outline" size="sm" onClick={handleLogout} data-testid="button-vendor-logout">Log Out</Button>
           </div>
         </div>
       </header>

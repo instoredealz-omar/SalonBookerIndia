@@ -9,9 +9,10 @@ import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { BannerManagement } from "@/components/admin/BannerManagement";
 import { useLocation } from "wouter";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { authApi, adminApi, vendorApi, type VendorCommissionStats, type Vendor, type AdminAnalytics } from "@/lib/api";
+import { useQuery } from "@tanstack/react-query";
+import { adminApi, vendorApi, type VendorCommissionStats, type Vendor, type AdminAnalytics } from "@/lib/api";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart as RechartsPieChart, Pie, Cell, BarChart, Bar, Legend, LineChart, Line } from "recharts";
+import { useAuth } from "@/lib/AuthContext";
 
 const formatCurrency = (paise: number) => {
   return new Intl.NumberFormat("en-IN", {
@@ -36,7 +37,7 @@ const PIE_COLORS = ["#6366f1", "#8b5cf6", "#ec4899", "#10b981", "#f59e0b", "#06b
 export default function AdminDashboard() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
-  const queryClient = useQueryClient();
+  const { logout } = useAuth();
   const [searchTerm, setSearchTerm] = useState("");
 
   const { data: stats } = useQuery({
@@ -61,11 +62,9 @@ export default function AdminDashboard() {
 
   const handleLogout = async () => {
     try {
-      await authApi.logout();
-      queryClient.clear();
-      queryClient.invalidateQueries({ queryKey: ["auth"] });
+      await logout();
       toast({ title: "Logged out successfully" });
-      setLocation("/");
+      setLocation("/login");
     } catch (error) {
       toast({ title: "Failed to log out", variant: "destructive" });
     }

@@ -21,8 +21,11 @@ export default function LoginPage() {
   const loginMutation = useMutation({
     mutationFn: (data: { username: string; password: string }) => authApi.login(data.username, data.password),
     onSuccess: (user) => {
-      queryClient.clear();
-      queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
+      queryClient.setQueryData(["auth", "me"], user);
+      queryClient.invalidateQueries({ queryKey: ["auth"] });
+      queryClient.invalidateQueries({ queryKey: ["vendor"] });
+      queryClient.invalidateQueries({ queryKey: ["bookings"] });
+      queryClient.invalidateQueries({ queryKey: ["admin"] });
       toast({
         title: "Welcome back!",
         description: `Logged in as ${user.name}`,

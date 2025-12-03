@@ -10,9 +10,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Plus, Percent, Tag, Package, Eye, MousePointer, Gift, Trash2, Edit, Pause, Play } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { authApi, vendorApi, promotionApi, type Promotion } from "@/lib/api";
+import { vendorApi, promotionApi, type Promotion } from "@/lib/api";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/lib/AuthContext";
 
 const discountTypeIcons = {
   flat: Tag,
@@ -23,6 +24,7 @@ const discountTypeIcons = {
 export default function VendorPromotions() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [editPromo, setEditPromo] = useState<Promotion | null>(null);
@@ -39,14 +41,9 @@ export default function VendorPromotions() {
     status: "active" as "active" | "paused" | "expired",
   });
 
-  const { data: user } = useQuery({
-    queryKey: ["auth", "me"],
-    queryFn: () => authApi.me(),
-  });
-
   const { data: vendor } = useQuery({
     queryKey: ["vendor", "current", user?.id],
-    queryFn: () => vendorApi.getByUserId(user!.id),
+    queryFn: () => user ? vendorApi.getByUserId(user.id) : Promise.resolve(undefined),
     enabled: !!user?.id,
   });
 

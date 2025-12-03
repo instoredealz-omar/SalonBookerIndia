@@ -10,13 +10,15 @@ import { Plus, Pencil, Trash2, Clock } from "lucide-react";
 import { useState } from "react";
 import { Link } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { authApi, vendorApi, serviceApi, type Service } from "@/lib/api";
+import { vendorApi, serviceApi, type Service } from "@/lib/api";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/lib/AuthContext";
 
 export default function VendorServices() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [editService, setEditService] = useState<Service | null>(null);
   
@@ -28,14 +30,9 @@ export default function VendorServices() {
     category: "",
   });
 
-  const { data: user } = useQuery({
-    queryKey: ["auth", "me"],
-    queryFn: () => authApi.me(),
-  });
-
   const { data: vendor, isLoading: vendorLoading } = useQuery({
     queryKey: ["vendor", "current", user?.id],
-    queryFn: () => vendorApi.getByUserId(user!.id),
+    queryFn: () => user ? vendorApi.getByUserId(user.id) : Promise.resolve(undefined),
     enabled: !!user?.id,
   });
 
