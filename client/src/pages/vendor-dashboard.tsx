@@ -1,4 +1,4 @@
-import { Layout } from "@/components/layout/Layout";
+import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,9 @@ export default function VendorDashboard() {
              <span className="font-bold text-lg">Vendor Portal</span>
           </div>
           <div className="flex items-center gap-4">
+            <Link href="/vendor" className="text-sm font-medium text-foreground">Dashboard</Link>
+            <Link href="/vendor/services" className="text-sm font-medium text-muted-foreground hover:text-foreground">Services</Link>
+            <span className="h-4 w-px bg-border"></span>
             <span className="text-sm text-muted-foreground">Welcome, {vendor.name}</span>
             <Button variant="outline" size="sm">Log Out</Button>
           </div>
@@ -45,7 +48,9 @@ export default function VendorDashboard() {
             <h1 className="font-serif text-3xl font-bold">{vendor.salonName}</h1>
             <p className="text-muted-foreground">Manage your bookings and services</p>
           </div>
-          <Button>+ Add New Service</Button>
+          <Link href="/vendor/services">
+            <Button>+ Add New Service</Button>
+          </Link>
         </div>
 
         {/* Stats Cards */}

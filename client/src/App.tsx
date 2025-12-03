@@ -6,20 +6,25 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 
 import Home from "@/pages/home";
+import SearchResults from "@/pages/search-results";
+import MyBookings from "@/pages/my-bookings";
 import SalonDetails from "@/pages/salon-details";
 import VendorDashboard from "@/pages/vendor-dashboard";
+import VendorServices from "@/pages/vendor-services";
 import AdminDashboard from "@/pages/admin-dashboard";
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
-      <Route path="/search" component={Home} />
+      <Route path="/search" component={SearchResults} />
+      <Route path="/bookings" component={MyBookings} />
       <Route path="/salon/:id" component={SalonDetails} />
       
       {/* Vendor Routes */}
       <Route path="/vendor" component={VendorDashboard} />
       <Route path="/vendor/bookings" component={VendorDashboard} />
+      <Route path="/vendor/services" component={VendorServices} />
       
       {/* Admin Routes */}
       <Route path="/admin" component={AdminDashboard} /> 
