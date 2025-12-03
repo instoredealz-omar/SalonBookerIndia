@@ -60,6 +60,14 @@ export interface Review {
   date: string;
 }
 
+export interface Banner {
+  id: string;
+  imageUrl: string;
+  title: string;
+  isActive: boolean;
+  link: string;
+}
+
 // MOCK DATA
 
 export const currentUser: User = {
@@ -154,4 +162,21 @@ export const mockBookings: Booking[] = [
 export const mockReviews: Review[] = [
   { id: "r1", vendorId: "v1", customerId: "u2", customerName: "Amit K.", rating: 5, text: "Absolutely amazing experience! The ambiance is top notch.", date: "2023-10-15" },
   { id: "r2", vendorId: "v1", customerId: "u3", customerName: "Sara L.", rating: 4, text: "Great service but a bit pricey.", date: "2023-10-20" }
+];
+
+export const mockBanners: Banner[] = [
+  {
+    id: "bn1",
+    imageUrl: "/attached_assets/hero_salon.jpg",
+    title: "Summer Glow Sale - 20% Off",
+    isActive: true,
+    link: "/search?tag=summer-sale"
+  },
+  {
+    id: "bn2",
+    imageUrl: "/attached_assets/generated_images/serene_spa_treatment_room_with_candles_and_flowers.png",
+    title: "New Spa Treatments Arrived",
+    isActive: true,
+    link: "/salon/v1"
+  }
 ];

@@ -6,9 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { mockVendors, Vendor } from "@/lib/mockData";
-import { Search, MoreHorizontal, Check, X, Shield, Users, Store } from "lucide-react";
+import { Search, MoreHorizontal, Check, X, Shield, Users, Store, Image } from "lucide-react";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { BannerManagement } from "@/components/admin/BannerManagement";
 
 export default function AdminDashboard() {
   const { toast } = useToast();
@@ -79,11 +80,13 @@ export default function AdminDashboard() {
             <TabsList>
               <TabsTrigger value="vendors">Vendor Management</TabsTrigger>
               <TabsTrigger value="users">User Management</TabsTrigger>
+              <TabsTrigger value="banners">Banners</TabsTrigger>
               <TabsTrigger value="reports">Reports</TabsTrigger>
             </TabsList>
+            {/* Only show search on vendor/user tabs */}
             <div className="relative w-64">
               <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input placeholder="Search vendors..." className="pl-8" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
+              <Input placeholder="Search..." className="pl-8" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
             </div>
           </div>
 
@@ -181,6 +184,16 @@ export default function AdminDashboard() {
           <TabsContent value="users">
             <div className="h-64 flex items-center justify-center border rounded-lg bg-muted/10">
               <p className="text-muted-foreground">User management module placeholder</p>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="banners">
+            <BannerManagement />
+          </TabsContent>
+
+          <TabsContent value="reports">
+            <div className="h-64 flex items-center justify-center border rounded-lg bg-muted/10">
+              <p className="text-muted-foreground">Reports module placeholder</p>
             </div>
           </TabsContent>
         </Tabs>
