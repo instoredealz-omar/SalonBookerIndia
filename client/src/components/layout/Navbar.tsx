@@ -9,7 +9,7 @@ import {
   DropdownMenuSeparator, 
   DropdownMenuTrigger 
 } from "@/components/ui/dropdown-menu";
-import { Menu, Search, Calendar, User as UserIcon, Scissors, LayoutDashboard, Home, Briefcase } from "lucide-react";
+import { Menu, Search, Calendar, User as UserIcon, Scissors, LayoutDashboard, Home, Briefcase, Bell } from "lucide-react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { currentUser } from "@/lib/mockData";
 
@@ -86,6 +86,14 @@ export function Navbar() {
                </Link>
              </>
             )}
+            
+            {/* Notification Bell */}
+            <Link href="/notifications">
+              <Button variant="ghost" size="icon" className="relative">
+                <Bell className="w-5 h-5 text-muted-foreground" />
+                <span className="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full border border-background"></span>
+              </Button>
+            </Link>
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -106,10 +114,12 @@ export function Navbar() {
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem>
-                  <UserIcon className="mr-2 h-4 w-4" />
-                  <span>Profile</span>
-                </DropdownMenuItem>
+                <Link href="/profile">
+                  <DropdownMenuItem className="cursor-pointer">
+                    <UserIcon className="mr-2 h-4 w-4" />
+                    <span>Profile</span>
+                  </DropdownMenuItem>
+                </Link>
                 <DropdownMenuItem>
                   <LayoutDashboard className="mr-2 h-4 w-4" />
                   <span>Dashboard</span>
@@ -141,7 +151,16 @@ export function Navbar() {
                   <Link href="/bookings">
                     <a className="text-lg font-medium">My Bookings</a>
                   </Link>
+                  <Link href="/notifications">
+                     <a className="text-lg font-medium flex items-center justify-between">
+                       Notifications
+                       <span className="bg-red-100 text-red-600 text-xs px-2 py-1 rounded-full">2 new</span>
+                     </a>
+                  </Link>
                   <div className="h-px bg-border my-2" />
+                  <Link href="/profile">
+                    <a className="text-lg font-medium">Profile & Settings</a>
+                  </Link>
                   <Link href="/vendor">
                     <a className="text-lg font-medium text-muted-foreground">Vendor Portal</a>
                   </Link>

@@ -10,6 +10,8 @@ import SearchResults from "@/pages/search-results";
 import MyBookings from "@/pages/my-bookings";
 import SalonDetails from "@/pages/salon-details";
 import ReviewsPage from "@/pages/reviews";
+import NotificationsPage from "@/pages/notifications";
+import ProfileSettings from "@/pages/profile";
 
 import VendorDashboard from "@/pages/vendor-dashboard";
 import VendorServices from "@/pages/vendor-services";
@@ -24,6 +26,8 @@ function Router() {
       <Route path="/bookings" component={MyBookings} />
       <Route path="/salon/:id" component={SalonDetails} />
       <Route path="/reviews" component={ReviewsPage} />
+      <Route path="/notifications" component={NotificationsPage} />
+      <Route path="/profile" component={ProfileSettings} />
       
       {/* Vendor Routes */}
       <Route path="/vendor" component={VendorDashboard} />
