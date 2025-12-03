@@ -5,16 +5,29 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Slider } from "@/components/ui/slider";
 import { Separator } from "@/components/ui/separator";
-import { Search, MapPin, SlidersHorizontal } from "lucide-react";
-import { useState } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Search, MapPin, SlidersHorizontal, X } from "lucide-react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { vendorApi } from "@/lib/api";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useLocation } from "wouter";
 
 export default function SearchResults() {
   const [priceRange, setPriceRange] = useState([5000]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [location, setLocation] = useState("Bangalore");
+  const [locationFilter, setLocationFilter] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [, setWouterLocation] = useLocation();
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const category = params.get("category");
+    if (category) {
+      setSelectedCategory(category);
+      setSearchQuery(category);
+    }
+  }, []);
 
   const { data: vendors = [], isLoading } = useQuery({
     queryKey: ["vendors"],
@@ -22,18 +35,38 @@ export default function SearchResults() {
   });
 
   const filteredVendors = vendors.filter(vendor => {
-    const matchesLocation = !location || vendor.city.toLowerCase().includes(location.toLowerCase());
+    const matchesLocation = !locationFilter || vendor.city.toLowerCase().includes(locationFilter.toLowerCase());
     const matchesSearch = !searchQuery || 
       vendor.salonName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       vendor.description.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesLocation && matchesSearch;
   });
 
+  const clearCategory = () => {
+    setSelectedCategory(null);
+    setSearchQuery("");
+    setWouterLocation("/search");
+  };
+
   return (
     <Layout>
       <div className="bg-secondary/30 py-8 border-b">
         <div className="container mx-auto px-4">
           <h1 className="font-serif text-3xl font-bold mb-4">Find Beauty Services</h1>
+          
+          {selectedCategory && (
+            <div className="mb-4 flex items-center gap-2">
+              <span className="text-sm text-muted-foreground">Filtered by:</span>
+              <Badge variant="secondary" className="flex items-center gap-1">
+                {selectedCategory}
+                <X 
+                  className="w-3 h-3 cursor-pointer hover:text-destructive" 
+                  onClick={clearCategory}
+                  data-testid="button-clear-category"
+                />
+              </Badge>
+            </div>
+          )}
           
           <div className="md:hidden mb-4">
             <Button variant="outline" className="w-full flex gap-2">
@@ -47,8 +80,8 @@ export default function SearchResults() {
               <Input 
                 placeholder="Location" 
                 className="pl-9 border-transparent focus-visible:ring-0" 
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
+                value={locationFilter}
+                onChange={(e) => setLocationFilter(e.target.value)}
                 data-testid="input-location"
               />
             </div>
@@ -158,7 +191,7 @@ export default function SearchResults() {
           ) : filteredVendors.length === 0 ? (
             <div className="text-center py-12 border rounded-lg border-dashed">
               <p className="text-muted-foreground mb-4">No salons found matching your criteria</p>
-              <Button onClick={() => { setSearchQuery(""); setLocation(""); }}>
+              <Button onClick={() => { setSearchQuery(""); setLocationFilter(""); setSelectedCategory(null); }}>
                 Clear Filters
               </Button>
             </div>

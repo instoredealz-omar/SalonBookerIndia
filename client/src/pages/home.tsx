@@ -80,7 +80,12 @@ export default function Home() {
           
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
             {["Hair Care", "Skincare", "Makeup", "Nails", "Massage", "Men's Grooming"].map((cat) => (
-              <div key={cat} className="group cursor-pointer bg-card hover:bg-primary/10 transition-colors p-6 rounded-xl border flex flex-col items-center justify-center gap-3 text-center h-40 shadow-sm hover:shadow-md">
+              <div 
+                key={cat} 
+                className="group cursor-pointer bg-card hover:bg-primary/10 transition-colors p-6 rounded-xl border flex flex-col items-center justify-center gap-3 text-center h-40 shadow-sm hover:shadow-md"
+                onClick={() => setLocation(`/search?category=${encodeURIComponent(cat)}`)}
+                data-testid={`category-${cat.toLowerCase().replace(/\s+/g, '-')}`}
+              >
                 <div className="w-12 h-12 rounded-full bg-secondary flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">
                   {cat === "Hair Care" && "💇‍♀️"}
                   {cat === "Skincare" && "✨"}
