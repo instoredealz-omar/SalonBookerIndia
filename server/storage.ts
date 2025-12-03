@@ -1,14 +1,19 @@
 import { 
-  users, vendors, services, bookings, reviews, banners,
+  users, vendors, services, bookings, reviews, banners, promotions, featuredSlots, featuredOrders, vendorPlans, vendorMetrics,
   type User, type InsertUser,
   type Vendor, type InsertVendor,
   type Service, type InsertService,
   type Booking, type InsertBooking,
   type Review, type InsertReview,
-  type Banner, type InsertBanner
+  type Banner, type InsertBanner,
+  type Promotion, type InsertPromotion,
+  type FeaturedSlot, type InsertFeaturedSlot,
+  type FeaturedOrder, type InsertFeaturedOrder,
+  type VendorPlan, type InsertVendorPlan,
+  type VendorMetrics, type InsertVendorMetrics
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, desc, sql } from "drizzle-orm";
+import { eq, and, desc, sql, gte, lte, or } from "drizzle-orm";
 
 export interface VendorCommissionStats {
   vendorId: string;
@@ -75,6 +80,36 @@ export interface IStorage {
   // Admin Stats & Commission
   getAdminStats(): Promise<AdminStats>;
   getVendorCommissionStats(): Promise<VendorCommissionStats[]>;
+  
+  // Promotions
+  getPromotion(id: string): Promise<Promotion | undefined>;
+  getPromotionsByVendorId(vendorId: string): Promise<Promotion[]>;
+  getActivePromotions(city?: string): Promise<Promotion[]>;
+  createPromotion(promo: InsertPromotion): Promise<Promotion>;
+  updatePromotion(id: string, promo: Partial<InsertPromotion>): Promise<Promotion | undefined>;
+  deletePromotion(id: string): Promise<void>;
+  incrementPromoStats(id: string, field: 'impressions' | 'clicks' | 'redemptions'): Promise<void>;
+  
+  // Featured Placements
+  getFeaturedSlot(id: string): Promise<FeaturedSlot | undefined>;
+  getAllFeaturedSlots(): Promise<FeaturedSlot[]>;
+  getActiveSlotsByType(slotType: string, city?: string, category?: string): Promise<FeaturedSlot[]>;
+  createFeaturedSlot(slot: InsertFeaturedSlot): Promise<FeaturedSlot>;
+  updateFeaturedSlot(id: string, slot: Partial<InsertFeaturedSlot>): Promise<FeaturedSlot | undefined>;
+  deleteFeaturedSlot(id: string): Promise<void>;
+  
+  // Featured Orders
+  getFeaturedOrder(id: string): Promise<FeaturedOrder | undefined>;
+  getFeaturedOrdersByVendorId(vendorId: string): Promise<FeaturedOrder[]>;
+  getActiveFeaturedVendors(slotType: string, city?: string, category?: string): Promise<string[]>;
+  createFeaturedOrder(order: InsertFeaturedOrder): Promise<FeaturedOrder>;
+  updateFeaturedOrder(id: string, order: Partial<InsertFeaturedOrder>): Promise<FeaturedOrder | undefined>;
+  
+  // Vendor Plans & Metrics
+  getVendorPlan(vendorId: string): Promise<VendorPlan | undefined>;
+  createVendorPlan(plan: InsertVendorPlan): Promise<VendorPlan>;
+  updateVendorPlan(id: string, plan: Partial<InsertVendorPlan>): Promise<VendorPlan | undefined>;
+  getVendorInsights(vendorId: string): Promise<any>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -277,6 +312,213 @@ export class DatabaseStorage implements IStorage {
         totalCommission,
       };
     });
+  }
+
+  // Promotions
+  async getPromotion(id: string): Promise<Promotion | undefined> {
+    const [promo] = await db.select().from(promotions).where(eq(promotions.id, id));
+    return promo || undefined;
+  }
+
+  async getPromotionsByVendorId(vendorId: string): Promise<Promotion[]> {
+    return await db.select().from(promotions).where(eq(promotions.vendorId, vendorId)).orderBy(desc(promotions.createdAt));
+  }
+
+  async getActivePromotions(city?: string): Promise<Promotion[]> {
+    const today = new Date().toISOString().split('T')[0];
+    const allPromos = await db.select().from(promotions).where(
+      and(
+        eq(promotions.status, "active"),
+        lte(promotions.startDate, today),
+        gte(promotions.endDate, today)
+      )
+    );
+    
+    if (city) {
+      const vendorsInCity = await db.select().from(vendors).where(eq(vendors.city, city));
+      const vendorIds = vendorsInCity.map(v => v.id);
+      return allPromos.filter(p => vendorIds.includes(p.vendorId));
+    }
+    
+    return allPromos;
+  }
+
+  async createPromotion(promo: InsertPromotion): Promise<Promotion> {
+    const [newPromo] = await db.insert(promotions).values(promo).returning();
+    return newPromo;
+  }
+
+  async updatePromotion(id: string, promo: Partial<InsertPromotion>): Promise<Promotion | undefined> {
+    const [updated] = await db.update(promotions).set(promo).where(eq(promotions.id, id)).returning();
+    return updated || undefined;
+  }
+
+  async deletePromotion(id: string): Promise<void> {
+    await db.delete(promotions).where(eq(promotions.id, id));
+  }
+
+  async incrementPromoStats(id: string, field: 'impressions' | 'clicks' | 'redemptions'): Promise<void> {
+    const promo = await this.getPromotion(id);
+    if (promo) {
+      await db.update(promotions).set({
+        [field]: (promo[field] || 0) + 1
+      }).where(eq(promotions.id, id));
+    }
+  }
+
+  // Featured Placements
+  async getFeaturedSlot(id: string): Promise<FeaturedSlot | undefined> {
+    const [slot] = await db.select().from(featuredSlots).where(eq(featuredSlots.id, id));
+    return slot || undefined;
+  }
+
+  async getAllFeaturedSlots(): Promise<FeaturedSlot[]> {
+    return await db.select().from(featuredSlots);
+  }
+
+  async getActiveSlotsByType(slotType: string, city?: string, category?: string): Promise<FeaturedSlot[]> {
+    let query = db.select().from(featuredSlots).where(
+      and(
+        eq(featuredSlots.slotType, slotType as any),
+        eq(featuredSlots.isActive, true)
+      )
+    );
+    
+    const slots = await query;
+    return slots.filter(s => {
+      if (city && s.city && s.city !== city) return false;
+      if (category && s.category && s.category !== category) return false;
+      return true;
+    });
+  }
+
+  async createFeaturedSlot(slot: InsertFeaturedSlot): Promise<FeaturedSlot> {
+    const [newSlot] = await db.insert(featuredSlots).values(slot).returning();
+    return newSlot;
+  }
+
+  async updateFeaturedSlot(id: string, slot: Partial<InsertFeaturedSlot>): Promise<FeaturedSlot | undefined> {
+    const [updated] = await db.update(featuredSlots).set(slot).where(eq(featuredSlots.id, id)).returning();
+    return updated || undefined;
+  }
+
+  async deleteFeaturedSlot(id: string): Promise<void> {
+    await db.delete(featuredSlots).where(eq(featuredSlots.id, id));
+  }
+
+  // Featured Orders
+  async getFeaturedOrder(id: string): Promise<FeaturedOrder | undefined> {
+    const [order] = await db.select().from(featuredOrders).where(eq(featuredOrders.id, id));
+    return order || undefined;
+  }
+
+  async getFeaturedOrdersByVendorId(vendorId: string): Promise<FeaturedOrder[]> {
+    return await db.select().from(featuredOrders).where(eq(featuredOrders.vendorId, vendorId)).orderBy(desc(featuredOrders.createdAt));
+  }
+
+  async getActiveFeaturedVendors(slotType: string, city?: string, category?: string): Promise<string[]> {
+    const today = new Date().toISOString().split('T')[0];
+    const slots = await this.getActiveSlotsByType(slotType, city, category);
+    const slotIds = slots.map(s => s.id);
+    
+    if (slotIds.length === 0) return [];
+    
+    const orders = await db.select().from(featuredOrders).where(
+      and(
+        eq(featuredOrders.status, "active"),
+        lte(featuredOrders.startDate, today),
+        gte(featuredOrders.endDate, today)
+      )
+    );
+    
+    return orders.filter(o => slotIds.includes(o.slotId)).map(o => o.vendorId);
+  }
+
+  async createFeaturedOrder(order: InsertFeaturedOrder): Promise<FeaturedOrder> {
+    const [newOrder] = await db.insert(featuredOrders).values(order).returning();
+    return newOrder;
+  }
+
+  async updateFeaturedOrder(id: string, order: Partial<InsertFeaturedOrder>): Promise<FeaturedOrder | undefined> {
+    const [updated] = await db.update(featuredOrders).set(order).where(eq(featuredOrders.id, id)).returning();
+    return updated || undefined;
+  }
+
+  // Vendor Plans & Metrics
+  async getVendorPlan(vendorId: string): Promise<VendorPlan | undefined> {
+    const [plan] = await db.select().from(vendorPlans).where(eq(vendorPlans.vendorId, vendorId)).orderBy(desc(vendorPlans.createdAt));
+    return plan || undefined;
+  }
+
+  async createVendorPlan(plan: InsertVendorPlan): Promise<VendorPlan> {
+    const [newPlan] = await db.insert(vendorPlans).values(plan).returning();
+    return newPlan;
+  }
+
+  async updateVendorPlan(id: string, plan: Partial<InsertVendorPlan>): Promise<VendorPlan | undefined> {
+    const [updated] = await db.update(vendorPlans).set(plan).where(eq(vendorPlans.id, id)).returning();
+    return updated || undefined;
+  }
+
+  async getVendorInsights(vendorId: string): Promise<any> {
+    const vendorBookings = await db.select().from(bookings).where(eq(bookings.vendorId, vendorId));
+    const completedBookings = vendorBookings.filter(b => b.status === "completed");
+    
+    const hourCounts: Record<string, number> = {};
+    completedBookings.forEach(b => {
+      const hour = b.time.split(':')[0];
+      hourCounts[hour] = (hourCounts[hour] || 0) + 1;
+    });
+    
+    const peakHours = Object.entries(hourCounts)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([hour]) => `${hour}:00`);
+    
+    const vendorServices = await db.select().from(services).where(eq(services.vendorId, vendorId));
+    const serviceCounts: Record<string, number> = {};
+    completedBookings.forEach(b => {
+      serviceCounts[b.serviceId] = (serviceCounts[b.serviceId] || 0) + 1;
+    });
+    
+    const topServices = Object.entries(serviceCounts)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([serviceId, count]) => {
+        const service = vendorServices.find(s => s.id === serviceId);
+        return { name: service?.name || "Unknown", bookings: count };
+      });
+    
+    const customerIds = Array.from(new Set(completedBookings.map(b => b.customerId)));
+    const repeatCustomers = customerIds.filter(cid => 
+      completedBookings.filter(b => b.customerId === cid).length > 1
+    );
+    const retentionScore = customerIds.length > 0 
+      ? Math.round((repeatCustomers.length / customerIds.length) * 100) 
+      : 0;
+    
+    const totalRevenue = completedBookings.reduce((sum, b) => sum + b.price, 0);
+    const avgBookingValue = completedBookings.length > 0 
+      ? Math.round(totalRevenue / completedBookings.length) 
+      : 0;
+    
+    const monthlyBookings: Record<string, number> = {};
+    completedBookings.forEach(b => {
+      const month = b.date.substring(0, 7);
+      monthlyBookings[month] = (monthlyBookings[month] || 0) + 1;
+    });
+    
+    return {
+      peakHours,
+      topServices,
+      retentionScore,
+      avgBookingValue,
+      totalBookings: completedBookings.length,
+      totalRevenue,
+      monthlyTrend: Object.entries(monthlyBookings).map(([month, count]) => ({ month, bookings: count })),
+      totalCustomers: customerIds.length,
+      repeatCustomers: repeatCustomers.length,
+    };
   }
 }
 
