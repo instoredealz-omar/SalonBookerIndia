@@ -50,6 +50,7 @@ export const bookings = pgTable("bookings", {
   time: text("time").notNull(), // HH:MM AM/PM format
   status: bookingStatusEnum("status").notNull().default("pending"),
   price: integer("price").notNull(),
+  commission: integer("commission").notNull().default(0), // 15% commission stored in smallest currency unit
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
