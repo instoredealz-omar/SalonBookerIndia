@@ -219,6 +219,17 @@ export const bookingApi = {
     if (!res.ok) throw new Error(await res.text());
     return res.json() as Promise<Booking>;
   },
+
+  async reschedule(id: string, date: string, time: string) {
+    const res = await fetch(`/api/bookings/${id}/reschedule`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ date, time }),
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<Booking>;
+  },
 };
 
 // Review API

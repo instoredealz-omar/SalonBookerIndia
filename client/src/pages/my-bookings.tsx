@@ -10,11 +10,22 @@ import {
   DropdownMenuItem, 
   DropdownMenuTrigger 
 } from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { bookingApi, type Booking } from "@/lib/api";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { Link } from "wouter";
+import { useState } from "react";
 
 export default function MyBookings() {
   const { data: bookings = [], isLoading, error } = useQuery({
@@ -115,6 +126,9 @@ export default function MyBookings() {
 function BookingCard({ booking, isUpcoming }: { booking: Booking; isUpcoming?: boolean }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [showRescheduleDialog, setShowRescheduleDialog] = useState(false);
+  const [newDate, setNewDate] = useState(booking.date);
+  const [newTime, setNewTime] = useState(booking.time);
 
   const cancelMutation = useMutation({
     mutationFn: () => bookingApi.updateStatus(booking.id, "rejected"),
@@ -134,65 +148,149 @@ function BookingCard({ booking, isUpcoming }: { booking: Booking; isUpcoming?: b
     },
   });
 
-  return (
-    <Card className="flex flex-col md:flex-row overflow-hidden" data-testid={`booking-${booking.id}`}>
-      <div className={`w-full md:w-2 h-2 md:h-auto ${
-        booking.status === 'confirmed' ? 'bg-green-500' : 
-        booking.status === 'pending' ? 'bg-yellow-500' : 
-        booking.status === 'rejected' ? 'bg-red-500' :
-        'bg-muted'
-      }`} />
-      
-      <div className="flex-1 p-6 flex flex-col md:flex-row gap-6 items-start md:items-center justify-between">
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <h3 className="font-serif text-xl font-bold">{booking.serviceName || "Service"}</h3>
-            <Badge variant={booking.status === 'confirmed' ? 'default' : 'secondary'}>
-              {booking.status}
-            </Badge>
-          </div>
-          <p className="font-medium text-lg">{booking.vendorName || "Salon"}</p>
-          <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
-            <span className="flex items-center gap-1"><Calendar className="w-4 h-4" /> {booking.date}</span>
-            <span className="flex items-center gap-1"><Clock className="w-4 h-4" /> {booking.time}</span>
-            <span className="font-medium text-foreground">₹{booking.price}</span>
-          </div>
-        </div>
+  const rescheduleMutation = useMutation({
+    mutationFn: () => bookingApi.reschedule(booking.id, newDate, newTime),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["bookings"] });
+      setShowRescheduleDialog(false);
+      toast({
+        title: "Booking Rescheduled",
+        description: "Your booking has been rescheduled successfully.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to reschedule booking. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
 
-        <div className="flex items-center gap-3 w-full md:w-auto">
-          {isUpcoming ? (
-            <>
-              <Button variant="outline" className="flex-1 md:flex-none">Reschedule</Button>
-              <Button 
-                variant="destructive" 
-                className="flex-1 md:flex-none"
-                onClick={() => cancelMutation.mutate()}
-                disabled={cancelMutation.isPending}
-                data-testid={`button-cancel-${booking.id}`}
-              >
-                {cancelMutation.isPending ? "Cancelling..." : "Cancel"}
-              </Button>
-            </>
-          ) : (
-            <>
-              <Link href="/search">
-                <Button variant="outline" className="flex-1 md:flex-none">Book Again</Button>
-              </Link>
-              <Button className="flex-1 md:flex-none">Leave Review</Button>
-            </>
-          )}
-          
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon"><MoreVertical className="w-4 h-4" /></Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem>View Invoice</DropdownMenuItem>
-              <DropdownMenuItem>Get Support</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+  const timeSlots = [
+    "09:00 AM", "09:30 AM", "10:00 AM", "10:30 AM", "11:00 AM", "11:30 AM",
+    "12:00 PM", "12:30 PM", "01:00 PM", "01:30 PM", "02:00 PM", "02:30 PM",
+    "03:00 PM", "03:30 PM", "04:00 PM", "04:30 PM", "05:00 PM", "05:30 PM",
+    "06:00 PM", "06:30 PM", "07:00 PM"
+  ];
+
+  return (
+    <>
+      <Card className="flex flex-col md:flex-row overflow-hidden" data-testid={`booking-${booking.id}`}>
+        <div className={`w-full md:w-2 h-2 md:h-auto ${
+          booking.status === 'confirmed' ? 'bg-green-500' : 
+          booking.status === 'pending' ? 'bg-yellow-500' : 
+          booking.status === 'rejected' ? 'bg-red-500' :
+          'bg-muted'
+        }`} />
+        
+        <div className="flex-1 p-6 flex flex-col md:flex-row gap-6 items-start md:items-center justify-between">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <h3 className="font-serif text-xl font-bold">{booking.serviceName || "Service"}</h3>
+              <Badge variant={booking.status === 'confirmed' ? 'default' : 'secondary'}>
+                {booking.status}
+              </Badge>
+            </div>
+            <p className="font-medium text-lg">{booking.vendorName || "Salon"}</p>
+            <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
+              <span className="flex items-center gap-1"><Calendar className="w-4 h-4" /> {booking.date}</span>
+              <span className="flex items-center gap-1"><Clock className="w-4 h-4" /> {booking.time}</span>
+              <span className="font-medium text-foreground">₹{booking.price}</span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 w-full md:w-auto">
+            {isUpcoming ? (
+              <>
+                <Button 
+                  variant="outline" 
+                  className="flex-1 md:flex-none"
+                  onClick={() => setShowRescheduleDialog(true)}
+                  data-testid={`button-reschedule-${booking.id}`}
+                >
+                  Reschedule
+                </Button>
+                <Button 
+                  variant="destructive" 
+                  className="flex-1 md:flex-none"
+                  onClick={() => cancelMutation.mutate()}
+                  disabled={cancelMutation.isPending}
+                  data-testid={`button-cancel-${booking.id}`}
+                >
+                  {cancelMutation.isPending ? "Cancelling..." : "Cancel"}
+                </Button>
+              </>
+            ) : (
+              <>
+                <Link href="/search">
+                  <Button variant="outline" className="flex-1 md:flex-none">Book Again</Button>
+                </Link>
+                <Button className="flex-1 md:flex-none">Leave Review</Button>
+              </>
+            )}
+            
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon"><MoreVertical className="w-4 h-4" /></Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem>View Invoice</DropdownMenuItem>
+                <DropdownMenuItem>Get Support</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
-      </div>
-    </Card>
+      </Card>
+
+      <Dialog open={showRescheduleDialog} onOpenChange={setShowRescheduleDialog}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Reschedule Booking</DialogTitle>
+            <DialogDescription>
+              Select a new date and time for your appointment at {booking.vendorName}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 mt-4">
+            <div className="space-y-2">
+              <Label htmlFor="date">New Date</Label>
+              <Input
+                id="date"
+                type="date"
+                value={newDate}
+                onChange={(e) => setNewDate(e.target.value)}
+                min={new Date().toISOString().split('T')[0]}
+                data-testid="input-reschedule-date"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="time">New Time</Label>
+              <Select value={newTime} onValueChange={setNewTime}>
+                <SelectTrigger data-testid="select-reschedule-time">
+                  <SelectValue placeholder="Select a time" />
+                </SelectTrigger>
+                <SelectContent>
+                  {timeSlots.map((slot) => (
+                    <SelectItem key={slot} value={slot}>{slot}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex justify-end gap-2 pt-4">
+              <Button variant="outline" onClick={() => setShowRescheduleDialog(false)}>
+                Cancel
+              </Button>
+              <Button 
+                onClick={() => rescheduleMutation.mutate()}
+                disabled={rescheduleMutation.isPending}
+                data-testid="button-confirm-reschedule"
+              >
+                {rescheduleMutation.isPending ? "Rescheduling..." : "Confirm Reschedule"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

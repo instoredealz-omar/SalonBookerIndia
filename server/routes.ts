@@ -303,6 +303,39 @@ export async function registerRoutes(
     }
   });
 
+  app.patch("/api/bookings/:id/reschedule", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const { date, time } = req.body;
+      if (!date || !time) {
+        return res.status(400).json({ error: "Date and time are required" });
+      }
+
+      const existingBooking = await storage.getBooking(req.params.id);
+      if (!existingBooking) {
+        return res.status(404).json({ error: "Booking not found" });
+      }
+
+      // Only customers can reschedule their own bookings
+      if (existingBooking.customerId !== req.session.userId) {
+        return res.status(403).json({ error: "Not authorized to reschedule this booking" });
+      }
+
+      // Can only reschedule pending or confirmed bookings
+      if (!["pending", "confirmed"].includes(existingBooking.status)) {
+        return res.status(400).json({ error: "Cannot reschedule this booking" });
+      }
+
+      const booking = await storage.rescheduleBooking(req.params.id, date, time);
+      res.json(booking);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
   app.patch("/api/bookings/:id/status", async (req, res) => {
     try {
       if (!req.session.userId) {

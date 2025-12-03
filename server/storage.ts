@@ -37,6 +37,7 @@ export interface IStorage {
   getBookingsByVendorId(vendorId: string): Promise<Booking[]>;
   createBooking(booking: InsertBooking): Promise<Booking>;
   updateBookingStatus(id: string, status: "pending" | "confirmed" | "rejected" | "completed"): Promise<Booking | undefined>;
+  rescheduleBooking(id: string, date: string, time: string): Promise<Booking | undefined>;
   
   // Reviews
   getReviewsByVendorId(vendorId: string): Promise<Review[]>;
@@ -142,6 +143,11 @@ export class DatabaseStorage implements IStorage {
 
   async updateBookingStatus(id: string, status: "pending" | "confirmed" | "rejected" | "completed"): Promise<Booking | undefined> {
     const [updated] = await db.update(bookings).set({ status }).where(eq(bookings.id, id)).returning();
+    return updated || undefined;
+  }
+
+  async rescheduleBooking(id: string, date: string, time: string): Promise<Booking | undefined> {
+    const [updated] = await db.update(bookings).set({ date, time, status: "pending" }).where(eq(bookings.id, id)).returning();
     return updated || undefined;
   }
 
