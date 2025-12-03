@@ -11,12 +11,17 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Menu, Search, Calendar, User as UserIcon, Scissors, LayoutDashboard, Home, Briefcase, Bell } from "lucide-react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { currentUser } from "@/lib/mockData";
+import { useQuery } from "@tanstack/react-query";
+import { authApi } from "@/lib/api";
 
 export function Navbar() {
   const [location] = useLocation();
   
-  // Check active role based on path
+  const { data: user } = useQuery({
+    queryKey: ["auth", "me"],
+    queryFn: () => authApi.me(),
+  });
+  
   const isVendor = location.startsWith("/vendor");
   const isAdmin = location.startsWith("/admin");
 
@@ -24,70 +29,59 @@ export function Navbar() {
     <>
       <nav className="sticky top-0 z-50 w-full border-b bg-background/80 backdrop-blur-md supports-[backdrop-filter]:bg-background/60">
         <div className="container mx-auto px-4 h-16 flex items-center justify-between">
-          {/* Logo */}
           <div className="flex items-center gap-2">
-            <Link href="/">
-              <a className="flex items-center gap-2">
-                <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center">
-                  <Scissors className="w-4 h-4 text-primary-foreground" />
-                </div>
-                <span className="font-serif text-xl font-bold tracking-tight">GlowScout</span>
-              </a>
+            <Link href="/" className="flex items-center gap-2">
+              <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center">
+                <Scissors className="w-4 h-4 text-primary-foreground" />
+              </div>
+              <span className="font-serif text-xl font-bold tracking-tight">GlowScout</span>
             </Link>
             
-            {/* Role Badges (Mocking the portal switching) */}
             <div className="hidden md:flex gap-2 ml-6">
-              <Link href="/">
-                <a className={`text-xs px-2 py-1 rounded-full transition-colors ${!isVendor && !isAdmin ? 'bg-primary/20 text-primary-foreground font-medium' : 'text-muted-foreground hover:bg-muted'}`}>
-                  Customer
-                </a>
+              <Link 
+                href="/" 
+                className={`text-xs px-2 py-1 rounded-full transition-colors ${!isVendor && !isAdmin ? 'bg-primary/20 text-primary-foreground font-medium' : 'text-muted-foreground hover:bg-muted'}`}
+              >
+                Customer
               </Link>
-              <Link href="/vendor">
-                <a className={`text-xs px-2 py-1 rounded-full transition-colors ${isVendor ? 'bg-primary/20 text-primary-foreground font-medium' : 'text-muted-foreground hover:bg-muted'}`}>
-                  Vendor
-                </a>
+              <Link 
+                href="/vendor" 
+                className={`text-xs px-2 py-1 rounded-full transition-colors ${isVendor ? 'bg-primary/20 text-primary-foreground font-medium' : 'text-muted-foreground hover:bg-muted'}`}
+              >
+                Vendor
               </Link>
-              <Link href="/admin">
-                <a className={`text-xs px-2 py-1 rounded-full transition-colors ${isAdmin ? 'bg-primary/20 text-primary-foreground font-medium' : 'text-muted-foreground hover:bg-muted'}`}>
-                  Admin
-                </a>
+              <Link 
+                href="/admin" 
+                className={`text-xs px-2 py-1 rounded-full transition-colors ${isAdmin ? 'bg-primary/20 text-primary-foreground font-medium' : 'text-muted-foreground hover:bg-muted'}`}
+              >
+                Admin
               </Link>
             </div>
           </div>
 
-          {/* Desktop Nav */}
           <div className="hidden md:flex items-center gap-6">
             {!isVendor && !isAdmin && (
               <>
-                <Link href="/search">
-                  <a className="text-sm font-medium text-muted-foreground hover:text-foreground flex items-center gap-1">
-                    <Search className="w-4 h-4" /> Explore
-                  </a>
+                <Link href="/search" className="text-sm font-medium text-muted-foreground hover:text-foreground flex items-center gap-1">
+                  <Search className="w-4 h-4" /> Explore
                 </Link>
-                <Link href="/bookings">
-                  <a className="text-sm font-medium text-muted-foreground hover:text-foreground flex items-center gap-1">
-                    <Calendar className="w-4 h-4" /> My Bookings
-                  </a>
+                <Link href="/bookings" className="text-sm font-medium text-muted-foreground hover:text-foreground flex items-center gap-1">
+                  <Calendar className="w-4 h-4" /> My Bookings
                 </Link>
               </>
             )}
             
             {isVendor && (
               <>
-               <Link href="/vendor/bookings">
-                 <a className="text-sm font-medium text-muted-foreground hover:text-foreground flex items-center gap-1">
-                   <Calendar className="w-4 h-4" /> Manage Bookings
-                 </a>
-               </Link>
-               <Link href="/vendor/calendar">
-                 <a className="text-sm font-medium text-muted-foreground hover:text-foreground flex items-center gap-1">
-                   <Calendar className="w-4 h-4" /> Calendar
-                 </a>
-               </Link>
-             </>
+                <Link href="/vendor/bookings" className="text-sm font-medium text-muted-foreground hover:text-foreground flex items-center gap-1">
+                  <Calendar className="w-4 h-4" /> Manage Bookings
+                </Link>
+                <Link href="/vendor/calendar" className="text-sm font-medium text-muted-foreground hover:text-foreground flex items-center gap-1">
+                  <Calendar className="w-4 h-4" /> Calendar
+                </Link>
+              </>
             )}
             
-            {/* Notification Bell */}
             <Link href="/notifications">
               <Button variant="ghost" size="icon" className="relative">
                 <Bell className="w-5 h-5 text-muted-foreground" />
@@ -99,17 +93,17 @@ export function Navbar() {
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="relative h-8 w-8 rounded-full">
                   <Avatar className="h-8 w-8">
-                    <AvatarImage src={currentUser.avatar} alt={currentUser.name} />
-                    <AvatarFallback>PS</AvatarFallback>
+                    <AvatarImage src={user?.avatar || undefined} alt={user?.name || "User"} />
+                    <AvatarFallback>{user?.name?.charAt(0) || "U"}</AvatarFallback>
                   </Avatar>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent className="w-56" align="end" forceMount>
                 <DropdownMenuLabel className="font-normal">
                   <div className="flex flex-col space-y-1">
-                    <p className="text-sm font-medium leading-none">{currentUser.name}</p>
+                    <p className="text-sm font-medium leading-none">{user?.name || "Guest"}</p>
                     <p className="text-xs leading-none text-muted-foreground">
-                      {currentUser.email}
+                      {user?.email || "Not logged in"}
                     </p>
                   </div>
                 </DropdownMenuLabel>
@@ -132,7 +126,6 @@ export function Navbar() {
             </DropdownMenu>
           </div>
 
-          {/* Mobile Menu */}
           <div className="md:hidden">
             <Sheet>
               <SheetTrigger asChild>
@@ -142,31 +135,17 @@ export function Navbar() {
               </SheetTrigger>
               <SheetContent>
                 <div className="flex flex-col gap-4 mt-8">
-                  <Link href="/">
-                    <a className="text-lg font-medium">Home</a>
-                  </Link>
-                  <Link href="/search">
-                    <a className="text-lg font-medium">Explore Salons</a>
-                  </Link>
-                  <Link href="/bookings">
-                    <a className="text-lg font-medium">My Bookings</a>
-                  </Link>
-                  <Link href="/notifications">
-                     <a className="text-lg font-medium flex items-center justify-between">
-                       Notifications
-                       <span className="bg-red-100 text-red-600 text-xs px-2 py-1 rounded-full">2 new</span>
-                     </a>
+                  <Link href="/" className="text-lg font-medium">Home</Link>
+                  <Link href="/search" className="text-lg font-medium">Explore Salons</Link>
+                  <Link href="/bookings" className="text-lg font-medium">My Bookings</Link>
+                  <Link href="/notifications" className="text-lg font-medium flex items-center justify-between">
+                    Notifications
+                    <span className="bg-red-100 text-red-600 text-xs px-2 py-1 rounded-full">2 new</span>
                   </Link>
                   <div className="h-px bg-border my-2" />
-                  <Link href="/profile">
-                    <a className="text-lg font-medium">Profile & Settings</a>
-                  </Link>
-                  <Link href="/vendor">
-                    <a className="text-lg font-medium text-muted-foreground">Vendor Portal</a>
-                  </Link>
-                  <Link href="/admin">
-                    <a className="text-lg font-medium text-muted-foreground">Admin Panel</a>
-                  </Link>
+                  <Link href="/profile" className="text-lg font-medium">Profile & Settings</Link>
+                  <Link href="/vendor" className="text-lg font-medium text-muted-foreground">Vendor Portal</Link>
+                  <Link href="/admin" className="text-lg font-medium text-muted-foreground">Admin Panel</Link>
                 </div>
               </SheetContent>
             </Sheet>
@@ -174,54 +153,39 @@ export function Navbar() {
         </div>
       </nav>
 
-      {/* Mobile Bottom Nav (Only visible on small screens) */}
       <div className="md:hidden fixed bottom-0 left-0 right-0 bg-background border-t z-50 h-16 flex items-center justify-around px-2 shadow-lg pb-safe">
         {!isVendor && !isAdmin ? (
           <>
-            <Link href="/">
-              <a className={`flex flex-col items-center justify-center w-full h-full ${location === '/' ? 'text-primary' : 'text-muted-foreground'}`}>
-                <Home className="w-5 h-5 mb-1" />
-                <span className="text-[10px]">Home</span>
-              </a>
+            <Link href="/" className={`flex flex-col items-center justify-center w-full h-full ${location === '/' ? 'text-primary' : 'text-muted-foreground'}`}>
+              <Home className="w-5 h-5 mb-1" />
+              <span className="text-[10px]">Home</span>
             </Link>
-            <Link href="/search">
-              <a className={`flex flex-col items-center justify-center w-full h-full ${location === '/search' ? 'text-primary' : 'text-muted-foreground'}`}>
-                <Search className="w-5 h-5 mb-1" />
-                <span className="text-[10px]">Explore</span>
-              </a>
+            <Link href="/search" className={`flex flex-col items-center justify-center w-full h-full ${location === '/search' ? 'text-primary' : 'text-muted-foreground'}`}>
+              <Search className="w-5 h-5 mb-1" />
+              <span className="text-[10px]">Explore</span>
             </Link>
-            <Link href="/bookings">
-              <a className={`flex flex-col items-center justify-center w-full h-full ${location === '/bookings' ? 'text-primary' : 'text-muted-foreground'}`}>
-                <Calendar className="w-5 h-5 mb-1" />
-                <span className="text-[10px]">Bookings</span>
-              </a>
+            <Link href="/bookings" className={`flex flex-col items-center justify-center w-full h-full ${location === '/bookings' ? 'text-primary' : 'text-muted-foreground'}`}>
+              <Calendar className="w-5 h-5 mb-1" />
+              <span className="text-[10px]">Bookings</span>
             </Link>
-            <Link href="/profile">
-              <a className={`flex flex-col items-center justify-center w-full h-full ${location === '/profile' ? 'text-primary' : 'text-muted-foreground'}`}>
-                <UserIcon className="w-5 h-5 mb-1" />
-                <span className="text-[10px]">Profile</span>
-              </a>
+            <Link href="/profile" className={`flex flex-col items-center justify-center w-full h-full ${location === '/profile' ? 'text-primary' : 'text-muted-foreground'}`}>
+              <UserIcon className="w-5 h-5 mb-1" />
+              <span className="text-[10px]">Profile</span>
             </Link>
           </>
         ) : isVendor ? (
           <>
-            <Link href="/vendor">
-              <a className={`flex flex-col items-center justify-center w-full h-full ${location === '/vendor' ? 'text-primary' : 'text-muted-foreground'}`}>
-                <LayoutDashboard className="w-5 h-5 mb-1" />
-                <span className="text-[10px]">Dash</span>
-              </a>
+            <Link href="/vendor" className={`flex flex-col items-center justify-center w-full h-full ${location === '/vendor' ? 'text-primary' : 'text-muted-foreground'}`}>
+              <LayoutDashboard className="w-5 h-5 mb-1" />
+              <span className="text-[10px]">Dash</span>
             </Link>
-            <Link href="/vendor/calendar">
-              <a className={`flex flex-col items-center justify-center w-full h-full ${location === '/vendor/calendar' ? 'text-primary' : 'text-muted-foreground'}`}>
-                <Calendar className="w-5 h-5 mb-1" />
-                <span className="text-[10px]">Calendar</span>
-              </a>
+            <Link href="/vendor/calendar" className={`flex flex-col items-center justify-center w-full h-full ${location === '/vendor/calendar' ? 'text-primary' : 'text-muted-foreground'}`}>
+              <Calendar className="w-5 h-5 mb-1" />
+              <span className="text-[10px]">Calendar</span>
             </Link>
-            <Link href="/vendor/services">
-               <a className={`flex flex-col items-center justify-center w-full h-full ${location === '/vendor/services' ? 'text-primary' : 'text-muted-foreground'}`}>
-                <Briefcase className="w-5 h-5 mb-1" />
-                <span className="text-[10px]">Services</span>
-              </a>
+            <Link href="/vendor/services" className={`flex flex-col items-center justify-center w-full h-full ${location === '/vendor/services' ? 'text-primary' : 'text-muted-foreground'}`}>
+              <Briefcase className="w-5 h-5 mb-1" />
+              <span className="text-[10px]">Services</span>
             </Link>
           </>
         ) : null}
