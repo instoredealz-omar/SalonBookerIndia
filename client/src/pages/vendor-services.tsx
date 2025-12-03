@@ -227,13 +227,31 @@ export default function VendorServices() {
                     <SelectTrigger className="col-span-3" data-testid="select-category">
                       <SelectValue placeholder="Select category" />
                     </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="Hair">Hair</SelectItem>
-                      <SelectItem value="Skincare">Skincare</SelectItem>
-                      <SelectItem value="Makeup">Makeup</SelectItem>
-                      <SelectItem value="Massage">Massage</SelectItem>
-                      <SelectItem value="Nails">Nails</SelectItem>
-                      <SelectItem value="Shaving">Shaving</SelectItem>
+                    <SelectContent className="max-h-[300px]">
+                      <SelectItem value="Haircut">Haircut</SelectItem>
+                      <SelectItem value="Hair Coloring">Hair Coloring</SelectItem>
+                      <SelectItem value="Hair Spa">Hair Spa</SelectItem>
+                      <SelectItem value="Hair Straightening">Hair Straightening</SelectItem>
+                      <SelectItem value="Hair Rebonding">Hair Rebonding</SelectItem>
+                      <SelectItem value="Keratin Treatment">Keratin Treatment</SelectItem>
+                      <SelectItem value="Facial">Facial</SelectItem>
+                      <SelectItem value="Cleanup">Cleanup</SelectItem>
+                      <SelectItem value="Manicure">Manicure</SelectItem>
+                      <SelectItem value="Pedicure">Pedicure</SelectItem>
+                      <SelectItem value="Nail Art">Nail Art</SelectItem>
+                      <SelectItem value="Waxing">Waxing</SelectItem>
+                      <SelectItem value="Threading">Threading</SelectItem>
+                      <SelectItem value="Bleaching">Bleaching</SelectItem>
+                      <SelectItem value="Body Massage">Body Massage</SelectItem>
+                      <SelectItem value="Head Massage">Head Massage</SelectItem>
+                      <SelectItem value="Spa Treatment">Spa Treatment</SelectItem>
+                      <SelectItem value="Body Polishing">Body Polishing</SelectItem>
+                      <SelectItem value="Bridal Makeup">Bridal Makeup</SelectItem>
+                      <SelectItem value="Party Makeup">Party Makeup</SelectItem>
+                      <SelectItem value="Mehendi">Mehendi</SelectItem>
+                      <SelectItem value="Skin Treatment">Skin Treatment</SelectItem>
+                      <SelectItem value="Anti-Aging Treatment">Anti-Aging Treatment</SelectItem>
+                      <SelectItem value="De-Tan Treatment">De-Tan Treatment</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
