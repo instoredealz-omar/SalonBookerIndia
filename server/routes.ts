@@ -1002,5 +1002,25 @@ export async function registerRoutes(
     }
   });
 
+  // ============ Admin Analytics Routes ============
+
+  app.get("/api/admin/analytics", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const user = await storage.getUser(req.session.userId);
+      if (user?.role !== "admin") {
+        return res.status(403).json({ error: "Admin access required" });
+      }
+
+      const analytics = await storage.getAdminAnalytics();
+      res.json(analytics);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   return httpServer;
 }

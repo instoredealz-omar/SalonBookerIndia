@@ -74,6 +74,21 @@ export interface AdminStats {
   pendingApprovals: number;
 }
 
+export interface AdminAnalytics {
+  bookingTrends: { date: string; bookings: number; revenue: number }[];
+  categoryDistribution: { category: string; count: number; revenue: number }[];
+  cityPerformance: { city: string; vendors: number; bookings: number; revenue: number }[];
+  statusBreakdown: { status: string; count: number }[];
+  revenueByMonth: { month: string; revenue: number; commission: number }[];
+  topVendors: { name: string; bookings: number; revenue: number; rating: number }[];
+  growthMetrics: {
+    weeklyBookings: number;
+    weeklyRevenue: number;
+    weeklyGrowth: number;
+    monthlyGrowth: number;
+  };
+}
+
 export interface VendorCommissionStats {
   vendorId: string;
   salonName: string;
@@ -369,6 +384,14 @@ export const adminApi = {
     });
     if (!res.ok) throw new Error(await res.text());
     return res.json() as Promise<VendorCommissionStats[]>;
+  },
+
+  async getAnalytics() {
+    const res = await fetch("/api/admin/analytics", {
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<AdminAnalytics>;
   },
 };
 

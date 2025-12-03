@@ -164,6 +164,7 @@ export const insertServiceSchema = createInsertSchema(services).omit({
 export const insertBookingSchema = createInsertSchema(bookings).omit({
   id: true,
   createdAt: true,
+  commission: true,
 });
 
 export const insertReviewSchema = createInsertSchema(reviews).omit({

@@ -34,6 +34,21 @@ export interface AdminStats {
   pendingApprovals: number;
 }
 
+export interface AdminAnalytics {
+  bookingTrends: { date: string; bookings: number; revenue: number }[];
+  categoryDistribution: { category: string; count: number; revenue: number }[];
+  cityPerformance: { city: string; vendors: number; bookings: number; revenue: number }[];
+  statusBreakdown: { status: string; count: number }[];
+  revenueByMonth: { month: string; revenue: number; commission: number }[];
+  topVendors: { name: string; bookings: number; revenue: number; rating: number }[];
+  growthMetrics: {
+    weeklyBookings: number;
+    weeklyRevenue: number;
+    weeklyGrowth: number;
+    monthlyGrowth: number;
+  };
+}
+
 export interface IStorage {
   // Users
   getUser(id: string): Promise<User | undefined>;
@@ -80,6 +95,7 @@ export interface IStorage {
   // Admin Stats & Commission
   getAdminStats(): Promise<AdminStats>;
   getVendorCommissionStats(): Promise<VendorCommissionStats[]>;
+  getAdminAnalytics(): Promise<AdminAnalytics>;
   
   // Promotions
   getPromotion(id: string): Promise<Promotion | undefined>;
@@ -314,6 +330,137 @@ export class DatabaseStorage implements IStorage {
         totalCommission,
       };
     });
+  }
+
+  async getAdminAnalytics(): Promise<AdminAnalytics> {
+    const allBookings = await db.select().from(bookings);
+    const allVendors = await db.select().from(vendors);
+    const allServices = await db.select().from(services);
+    const allReviews = await db.select().from(reviews);
+
+    // Booking trends - last 30 days
+    const last30Days: { date: string; bookings: number; revenue: number }[] = [];
+    for (let i = 29; i >= 0; i--) {
+      const date = new Date();
+      date.setDate(date.getDate() - i);
+      const dateStr = date.toISOString().split('T')[0];
+      const dayBookings = allBookings.filter(b => b.date === dateStr);
+      last30Days.push({
+        date: dateStr,
+        bookings: dayBookings.length,
+        revenue: dayBookings.reduce((sum, b) => sum + b.price, 0),
+      });
+    }
+
+    // Category distribution
+    const categoryMap = new Map<string, { count: number; revenue: number }>();
+    allBookings.forEach(booking => {
+      const service = allServices.find(s => s.id === booking.serviceId);
+      if (service) {
+        const current = categoryMap.get(service.category) || { count: 0, revenue: 0 };
+        categoryMap.set(service.category, {
+          count: current.count + 1,
+          revenue: current.revenue + booking.price,
+        });
+      }
+    });
+    const categoryDistribution = Array.from(categoryMap.entries()).map(([category, data]) => ({
+      category,
+      count: data.count,
+      revenue: data.revenue,
+    }));
+
+    // City performance
+    const cityMap = new Map<string, { vendors: number; bookings: number; revenue: number }>();
+    allVendors.forEach(vendor => {
+      const current = cityMap.get(vendor.city) || { vendors: 0, bookings: 0, revenue: 0 };
+      const vendorBookings = allBookings.filter(b => b.vendorId === vendor.id);
+      cityMap.set(vendor.city, {
+        vendors: current.vendors + 1,
+        bookings: current.bookings + vendorBookings.length,
+        revenue: current.revenue + vendorBookings.reduce((sum, b) => sum + b.price, 0),
+      });
+    });
+    const cityPerformance = Array.from(cityMap.entries()).map(([city, data]) => ({
+      city,
+      ...data,
+    }));
+
+    // Status breakdown
+    const statusMap = new Map<string, number>();
+    allBookings.forEach(booking => {
+      statusMap.set(booking.status, (statusMap.get(booking.status) || 0) + 1);
+    });
+    const statusBreakdown = Array.from(statusMap.entries()).map(([status, count]) => ({
+      status,
+      count,
+    }));
+
+    // Revenue by month - last 6 months
+    const revenueByMonth: { month: string; revenue: number; commission: number }[] = [];
+    for (let i = 5; i >= 0; i--) {
+      const date = new Date();
+      date.setMonth(date.getMonth() - i);
+      const monthStr = date.toISOString().substring(0, 7);
+      const monthBookings = allBookings.filter(b => b.date.startsWith(monthStr) && b.status === "completed");
+      revenueByMonth.push({
+        month: monthStr,
+        revenue: monthBookings.reduce((sum, b) => sum + b.price, 0),
+        commission: monthBookings.reduce((sum, b) => sum + b.commission, 0),
+      });
+    }
+
+    // Top vendors
+    const vendorStats = allVendors.map(vendor => {
+      const vendorBookings = allBookings.filter(b => b.vendorId === vendor.id && b.status === "completed");
+      const vendorReviews = allReviews.filter(r => r.vendorId === vendor.id);
+      const avgRating = vendorReviews.length > 0 
+        ? vendorReviews.reduce((sum, r) => sum + r.rating, 0) / vendorReviews.length 
+        : 0;
+      return {
+        name: vendor.salonName,
+        bookings: vendorBookings.length,
+        revenue: vendorBookings.reduce((sum, b) => sum + b.price, 0),
+        rating: Math.round(avgRating * 10) / 10,
+      };
+    });
+    const topVendors = vendorStats.sort((a, b) => b.revenue - a.revenue).slice(0, 5);
+
+    // Growth metrics
+    const now = new Date();
+    const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const twoWeeksAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
+    const monthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const twoMonthsAgo = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
+
+    const thisWeekBookings = allBookings.filter(b => new Date(b.date) >= weekAgo);
+    const lastWeekBookings = allBookings.filter(b => new Date(b.date) >= twoWeeksAgo && new Date(b.date) < weekAgo);
+    const thisMonthBookings = allBookings.filter(b => new Date(b.date) >= monthAgo);
+    const lastMonthBookings = allBookings.filter(b => new Date(b.date) >= twoMonthsAgo && new Date(b.date) < monthAgo);
+
+    const weeklyBookings = thisWeekBookings.length;
+    const weeklyRevenue = thisWeekBookings.reduce((sum, b) => sum + b.price, 0);
+    const weeklyGrowth = lastWeekBookings.length > 0 
+      ? Math.round(((thisWeekBookings.length - lastWeekBookings.length) / lastWeekBookings.length) * 100) 
+      : 0;
+    const monthlyGrowth = lastMonthBookings.length > 0 
+      ? Math.round(((thisMonthBookings.length - lastMonthBookings.length) / lastMonthBookings.length) * 100) 
+      : 0;
+
+    return {
+      bookingTrends: last30Days,
+      categoryDistribution,
+      cityPerformance,
+      statusBreakdown,
+      revenueByMonth,
+      topVendors,
+      growthMetrics: {
+        weeklyBookings,
+        weeklyRevenue,
+        weeklyGrowth,
+        monthlyGrowth,
+      },
+    };
   }
 
   // Promotions
