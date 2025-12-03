@@ -101,9 +101,11 @@ export interface IStorage {
   // Featured Orders
   getFeaturedOrder(id: string): Promise<FeaturedOrder | undefined>;
   getFeaturedOrdersByVendorId(vendorId: string): Promise<FeaturedOrder[]>;
+  getActiveFeaturedOrders(slotType?: string): Promise<FeaturedOrder[]>;
   getActiveFeaturedVendors(slotType: string, city?: string, category?: string): Promise<string[]>;
   createFeaturedOrder(order: InsertFeaturedOrder): Promise<FeaturedOrder>;
   updateFeaturedOrder(id: string, order: Partial<InsertFeaturedOrder>): Promise<FeaturedOrder | undefined>;
+  deleteFeaturedOrder(id: string): Promise<void>;
   
   // Vendor Plans & Metrics
   getVendorPlan(vendorId: string): Promise<VendorPlan | undefined>;
@@ -442,6 +444,32 @@ export class DatabaseStorage implements IStorage {
   async updateFeaturedOrder(id: string, order: Partial<InsertFeaturedOrder>): Promise<FeaturedOrder | undefined> {
     const [updated] = await db.update(featuredOrders).set(order).where(eq(featuredOrders.id, id)).returning();
     return updated || undefined;
+  }
+
+  async deleteFeaturedOrder(id: string): Promise<void> {
+    await db.delete(featuredOrders).where(eq(featuredOrders.id, id));
+  }
+
+  async getActiveFeaturedOrders(slotType?: string): Promise<FeaturedOrder[]> {
+    const today = new Date().toISOString().split('T')[0];
+    
+    let query = db.select().from(featuredOrders).where(
+      and(
+        eq(featuredOrders.status, "active"),
+        lte(featuredOrders.startDate, today),
+        gte(featuredOrders.endDate, today)
+      )
+    );
+    
+    if (slotType) {
+      const slots = await this.getActiveSlotsByType(slotType);
+      const slotIds = slots.map(s => s.id);
+      if (slotIds.length === 0) return [];
+      const orders = await query;
+      return orders.filter(o => slotIds.includes(o.slotId));
+    }
+    
+    return await query;
   }
 
   // Vendor Plans & Metrics

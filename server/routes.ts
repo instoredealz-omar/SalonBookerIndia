@@ -683,6 +683,111 @@ export async function registerRoutes(
 
   // ============ Featured Placements Routes ============
   
+  app.get("/api/featured-placements", async (req, res) => {
+    try {
+      const { slotType } = req.query;
+      const placements = await storage.getActiveFeaturedOrders(slotType as string | undefined);
+      
+      const enrichedPlacements = await Promise.all(
+        placements.map(async (placement) => {
+          const vendor = await storage.getVendor(placement.vendorId);
+          if (vendor) {
+            const stats = await storage.getVendorRatingStats(placement.vendorId);
+            return { ...placement, vendor: { ...vendor, ...stats } };
+          }
+          return { ...placement, vendor: null };
+        })
+      );
+      
+      res.json(enrichedPlacements.filter(p => p.vendor));
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/vendor/featured-placements", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const user = await storage.getUser(req.session.userId);
+      if (user?.role !== "vendor") {
+        return res.status(403).json({ error: "Vendor access required" });
+      }
+
+      const vendor = await storage.getVendorByUserId(user.id);
+      if (!vendor) {
+        return res.status(404).json({ error: "Vendor profile not found" });
+      }
+
+      const placements = await storage.getFeaturedOrdersByVendorId(vendor.id);
+      res.json(placements);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/vendor/featured-placements", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const user = await storage.getUser(req.session.userId);
+      if (user?.role !== "vendor") {
+        return res.status(403).json({ error: "Vendor access required" });
+      }
+
+      const vendor = await storage.getVendorByUserId(user.id);
+      if (!vendor) {
+        return res.status(404).json({ error: "Vendor profile not found" });
+      }
+
+      const validatedData = insertFeaturedOrderSchema.parse({
+        ...req.body,
+        vendorId: vendor.id,
+      });
+
+      const order = await storage.createFeaturedOrder(validatedData);
+      res.status(201).json(order);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  app.delete("/api/vendor/featured-placements/:id", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const user = await storage.getUser(req.session.userId);
+      if (user?.role !== "vendor") {
+        return res.status(403).json({ error: "Vendor access required" });
+      }
+
+      const vendor = await storage.getVendorByUserId(user.id);
+      if (!vendor) {
+        return res.status(404).json({ error: "Vendor profile not found" });
+      }
+
+      const order = await storage.getFeaturedOrder(req.params.id);
+      if (!order) {
+        return res.status(404).json({ error: "Featured placement not found" });
+      }
+
+      if (order.vendorId !== vendor.id) {
+        return res.status(403).json({ error: "Not authorized to cancel this placement" });
+      }
+
+      await storage.deleteFeaturedOrder(req.params.id);
+      res.status(204).send();
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   app.get("/api/featured-slots", async (req, res) => {
     try {
       const slots = await storage.getAllFeaturedSlots();

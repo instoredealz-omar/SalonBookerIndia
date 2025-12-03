@@ -463,3 +463,57 @@ export const vendorInsightsApi = {
     return res.json();
   },
 };
+
+export interface FeaturedPlacement {
+  id: string;
+  vendorId: string;
+  slotType: "homepage_top" | "category_featured" | "search_boost";
+  startDate: string;
+  endDate: string;
+  price: number;
+  status: "active" | "scheduled" | "expired";
+  vendor?: Vendor;
+}
+
+export const featuredPlacementApi = {
+  async getActive(slotType?: string) {
+    const url = slotType 
+      ? `/api/featured-placements?slotType=${slotType}` 
+      : "/api/featured-placements";
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<FeaturedPlacement[]>;
+  },
+
+  async getByVendor() {
+    const res = await fetch("/api/vendor/featured-placements", {
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<FeaturedPlacement[]>;
+  },
+
+  async create(data: {
+    slotType: string;
+    startDate: string;
+    endDate: string;
+    price: number;
+  }) {
+    const res = await fetch("/api/vendor/featured-placements", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<FeaturedPlacement>;
+  },
+
+  async cancel(id: string) {
+    const res = await fetch(`/api/vendor/featured-placements/${id}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error(await res.text());
+  },
+};

@@ -9,7 +9,7 @@ import { SalonCard } from "@/components/SalonCard";
 import { Badge } from "@/components/ui/badge";
 import heroImage from "@assets/generated_images/close_up_of_a_woman_with_glowing_skin_and_beautiful_hair.png";
 import { useQuery } from "@tanstack/react-query";
-import { vendorApi, categoryApi, promotionApi, type Vendor, type Promotion } from "@/lib/api";
+import { vendorApi, categoryApi, promotionApi, featuredPlacementApi, type Vendor, type Promotion, type FeaturedPlacement } from "@/lib/api";
 
 const categoryEmojis: Record<string, string> = {
   "Hair Care": "💇‍♀️",
@@ -49,6 +49,11 @@ export default function Home() {
   const { data: promotions = [] } = useQuery({
     queryKey: ["promotions"],
     queryFn: () => promotionApi.getAll(),
+  });
+
+  const { data: featuredPlacements = [] } = useQuery({
+    queryKey: ["featured-placements"],
+    queryFn: () => featuredPlacementApi.getActive("homepage_top"),
   });
 
   const impressionsTrackedRef = useRef<Set<string>>(new Set());
@@ -127,6 +132,64 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      {/* Premium Featured Placements Section */}
+      {featuredPlacements.length > 0 && (
+        <section className="py-16 bg-gradient-to-b from-primary/5 to-background">
+          <div className="container mx-auto px-4">
+            <div className="text-center mb-10">
+              <Badge className="mb-3 bg-amber-500/10 text-amber-600 border-amber-500/20">
+                <Sparkles className="w-3 h-3 mr-1" /> Premium Partners
+              </Badge>
+              <h2 className="font-serif text-3xl font-bold">Top Recommended Salons</h2>
+              <p className="text-muted-foreground mt-2">Handpicked premium salons with exclusive services</p>
+            </div>
+            
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {featuredPlacements.map((placement) => placement.vendor && (
+                <Card 
+                  key={placement.id}
+                  className="group cursor-pointer overflow-hidden border-2 border-amber-500/20 hover:border-amber-500/40 transition-all hover:shadow-xl"
+                  onClick={() => setLocation(`/salon/${placement.vendorId}`)}
+                  data-testid={`featured-placement-${placement.id}`}
+                >
+                  <div className="relative">
+                    <div className="h-48 overflow-hidden">
+                      <img 
+                        src={placement.vendor.image || "https://images.unsplash.com/photo-1560066984-138dadb4c035?w=800"} 
+                        alt={placement.vendor.salonName} 
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                      />
+                    </div>
+                    <div className="absolute top-3 left-3">
+                      <Badge className="bg-amber-500 text-white font-semibold">
+                        <Sparkles className="w-3 h-3 mr-1" /> Premium
+                      </Badge>
+                    </div>
+                    {placement.vendor.rating && placement.vendor.rating > 0 && (
+                      <div className="absolute top-3 right-3">
+                        <Badge variant="secondary" className="bg-white/90">
+                          {placement.vendor.rating.toFixed(1)} ({placement.vendor.reviewCount})
+                        </Badge>
+                      </div>
+                    )}
+                  </div>
+                  <CardContent className="p-4">
+                    <h3 className="font-semibold text-lg mb-1">{placement.vendor.salonName}</h3>
+                    <p className="text-sm text-muted-foreground flex items-center gap-1 mb-2">
+                      <MapPin className="w-3 h-3" /> {placement.vendor.city}
+                    </p>
+                    <p className="text-sm text-muted-foreground line-clamp-2">{placement.vendor.description}</p>
+                    <Button className="w-full mt-4" variant="outline">
+                      View Details <ArrowRight className="w-4 h-4 ml-1" />
+                    </Button>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Categories Section */}
       <section className="py-20 bg-secondary/30">
