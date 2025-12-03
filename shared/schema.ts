@@ -5,6 +5,11 @@ import { z } from "zod";
 
 export const userRoleEnum = pgEnum("user_role", ["customer", "vendor", "admin"]);
 export const bookingStatusEnum = pgEnum("booking_status", ["pending", "confirmed", "rejected", "completed"]);
+export const promoTypeEnum = pgEnum("promo_type", ["flat", "percent", "package"]);
+export const promoStatusEnum = pgEnum("promo_status", ["active", "inactive", "expired"]);
+export const featuredSlotTypeEnum = pgEnum("featured_slot_type", ["top_picks", "recommended_category", "trending_area", "banner"]);
+export const vendorPlanTypeEnum = pgEnum("vendor_plan_type", ["free", "basic", "premium"]);
+export const vendorPlanStatusEnum = pgEnum("vendor_plan_status", ["active", "cancelled", "expired"]);
 
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -51,6 +56,8 @@ export const bookings = pgTable("bookings", {
   status: bookingStatusEnum("status").notNull().default("pending"),
   price: integer("price").notNull(),
   commission: integer("commission").notNull().default(0), // 15% commission stored in smallest currency unit
+  promotionId: varchar("promotion_id"),
+  discountAmount: integer("discount_amount").default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -69,6 +76,72 @@ export const banners = pgTable("banners", {
   title: text("title").notNull(),
   isActive: boolean("is_active").notNull().default(true),
   link: text("link").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const promotions = pgTable("promotions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  vendorId: varchar("vendor_id").notNull().references(() => vendors.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  promoType: promoTypeEnum("promo_type").notNull(),
+  value: integer("value").notNull(),
+  minBookingValue: integer("min_booking_value").default(0),
+  serviceCategory: text("service_category"),
+  daysOfWeek: text("days_of_week").array(),
+  startDate: text("start_date").notNull(),
+  endDate: text("end_date").notNull(),
+  status: promoStatusEnum("status").notNull().default("active"),
+  impressions: integer("impressions").notNull().default(0),
+  clicks: integer("clicks").notNull().default(0),
+  redemptions: integer("redemptions").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const featuredSlots = pgTable("featured_slots", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  slotType: featuredSlotTypeEnum("slot_type").notNull(),
+  city: text("city"),
+  category: text("category"),
+  price: integer("price").notNull(),
+  maxVendors: integer("max_vendors").notNull().default(5),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const featuredOrders = pgTable("featured_orders", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  vendorId: varchar("vendor_id").notNull().references(() => vendors.id, { onDelete: "cascade" }),
+  slotId: varchar("slot_id").notNull().references(() => featuredSlots.id, { onDelete: "cascade" }),
+  startDate: text("start_date").notNull(),
+  endDate: text("end_date").notNull(),
+  amount: integer("amount").notNull(),
+  status: text("status").notNull().default("active"),
+  priorityWeight: integer("priority_weight").notNull().default(1),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const vendorPlans = pgTable("vendor_plans", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  vendorId: varchar("vendor_id").notNull().references(() => vendors.id, { onDelete: "cascade" }),
+  planType: vendorPlanTypeEnum("plan_type").notNull().default("free"),
+  status: vendorPlanStatusEnum("status").notNull().default("active"),
+  price: integer("price").notNull().default(0),
+  startDate: text("start_date").notNull(),
+  endDate: text("end_date"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const vendorMetrics = pgTable("vendor_metrics", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  vendorId: varchar("vendor_id").notNull().references(() => vendors.id, { onDelete: "cascade" }),
+  period: text("period").notNull(),
+  peakHours: text("peak_hours"),
+  topServices: text("top_services"),
+  retentionScore: integer("retention_score"),
+  avgBookingValue: integer("avg_booking_value"),
+  totalBookings: integer("total_bookings").default(0),
+  totalRevenue: integer("total_revenue").default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -103,6 +176,34 @@ export const insertBannerSchema = createInsertSchema(banners).omit({
   createdAt: true,
 });
 
+export const insertPromotionSchema = createInsertSchema(promotions).omit({
+  id: true,
+  createdAt: true,
+  impressions: true,
+  clicks: true,
+  redemptions: true,
+});
+
+export const insertFeaturedSlotSchema = createInsertSchema(featuredSlots).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertFeaturedOrderSchema = createInsertSchema(featuredOrders).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertVendorPlanSchema = createInsertSchema(vendorPlans).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertVendorMetricsSchema = createInsertSchema(vendorMetrics).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
@@ -121,3 +222,18 @@ export type Review = typeof reviews.$inferSelect;
 
 export type InsertBanner = z.infer<typeof insertBannerSchema>;
 export type Banner = typeof banners.$inferSelect;
+
+export type InsertPromotion = z.infer<typeof insertPromotionSchema>;
+export type Promotion = typeof promotions.$inferSelect;
+
+export type InsertFeaturedSlot = z.infer<typeof insertFeaturedSlotSchema>;
+export type FeaturedSlot = typeof featuredSlots.$inferSelect;
+
+export type InsertFeaturedOrder = z.infer<typeof insertFeaturedOrderSchema>;
+export type FeaturedOrder = typeof featuredOrders.$inferSelect;
+
+export type InsertVendorPlan = z.infer<typeof insertVendorPlanSchema>;
+export type VendorPlan = typeof vendorPlans.$inferSelect;
+
+export type InsertVendorMetrics = z.infer<typeof insertVendorMetricsSchema>;
+export type VendorMetrics = typeof vendorMetrics.$inferSelect;
