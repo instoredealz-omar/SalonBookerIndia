@@ -145,6 +145,17 @@ export const vendorMetrics = pgTable("vendor_metrics", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export const blockedSlots = pgTable("blocked_slots", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  vendorId: varchar("vendor_id").notNull().references(() => vendors.id, { onDelete: "cascade" }),
+  date: text("date").notNull(),
+  time: text("time").notNull(),
+  reason: text("reason"),
+  isRecurring: boolean("is_recurring").notNull().default(false),
+  recurringDay: integer("recurring_day"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 // Insert Schemas
 export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
@@ -205,6 +216,11 @@ export const insertVendorMetricsSchema = createInsertSchema(vendorMetrics).omit(
   createdAt: true,
 });
 
+export const insertBlockedSlotSchema = createInsertSchema(blockedSlots).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
@@ -238,3 +254,6 @@ export type VendorPlan = typeof vendorPlans.$inferSelect;
 
 export type InsertVendorMetrics = z.infer<typeof insertVendorMetricsSchema>;
 export type VendorMetrics = typeof vendorMetrics.$inferSelect;
+
+export type InsertBlockedSlot = z.infer<typeof insertBlockedSlotSchema>;
+export type BlockedSlot = typeof blockedSlots.$inferSelect;

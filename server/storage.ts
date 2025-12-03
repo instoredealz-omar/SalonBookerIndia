@@ -1,5 +1,5 @@
 import { 
-  users, vendors, services, bookings, reviews, banners, promotions, featuredSlots, featuredOrders, vendorPlans, vendorMetrics,
+  users, vendors, services, bookings, reviews, banners, promotions, featuredSlots, featuredOrders, vendorPlans, vendorMetrics, blockedSlots,
   type User, type InsertUser,
   type Vendor, type InsertVendor,
   type Service, type InsertService,
@@ -10,7 +10,8 @@ import {
   type FeaturedSlot, type InsertFeaturedSlot,
   type FeaturedOrder, type InsertFeaturedOrder,
   type VendorPlan, type InsertVendorPlan,
-  type VendorMetrics, type InsertVendorMetrics
+  type VendorMetrics, type InsertVendorMetrics,
+  type BlockedSlot, type InsertBlockedSlot
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, gte, lte, or } from "drizzle-orm";
@@ -128,6 +129,12 @@ export interface IStorage {
   createVendorPlan(plan: InsertVendorPlan): Promise<VendorPlan>;
   updateVendorPlan(id: string, plan: Partial<InsertVendorPlan>): Promise<VendorPlan | undefined>;
   getVendorInsights(vendorId: string): Promise<any>;
+  
+  // Blocked Slots
+  getBlockedSlotsByVendorId(vendorId: string): Promise<BlockedSlot[]>;
+  getBlockedSlotsForDate(vendorId: string, date: string): Promise<BlockedSlot[]>;
+  createBlockedSlot(slot: InsertBlockedSlot): Promise<BlockedSlot>;
+  deleteBlockedSlot(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -694,6 +701,35 @@ export class DatabaseStorage implements IStorage {
       totalCustomers: customerIds.length,
       repeatCustomers: repeatCustomers.length,
     };
+  }
+
+  // Blocked Slots
+  async getBlockedSlotsByVendorId(vendorId: string): Promise<BlockedSlot[]> {
+    return await db.select().from(blockedSlots).where(eq(blockedSlots.vendorId, vendorId)).orderBy(desc(blockedSlots.createdAt));
+  }
+
+  async getBlockedSlotsForDate(vendorId: string, date: string): Promise<BlockedSlot[]> {
+    const dayOfWeek = new Date(date).getDay();
+    const allSlots = await db.select().from(blockedSlots).where(eq(blockedSlots.vendorId, vendorId));
+    
+    return allSlots.filter(slot => {
+      if (slot.isRecurring && slot.recurringDay === dayOfWeek) {
+        return true;
+      }
+      if (!slot.isRecurring && slot.date === date) {
+        return true;
+      }
+      return false;
+    });
+  }
+
+  async createBlockedSlot(slot: InsertBlockedSlot): Promise<BlockedSlot> {
+    const [newSlot] = await db.insert(blockedSlots).values(slot).returning();
+    return newSlot;
+  }
+
+  async deleteBlockedSlot(id: string): Promise<void> {
+    await db.delete(blockedSlots).where(eq(blockedSlots.id, id));
   }
 }
 

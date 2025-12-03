@@ -540,3 +540,51 @@ export const featuredPlacementApi = {
     if (!res.ok) throw new Error(await res.text());
   },
 };
+
+export interface BlockedSlot {
+  id: string;
+  vendorId: string;
+  date: string;
+  time: string;
+  reason: string | null;
+  isRecurring: boolean;
+  recurringDay: number | null;
+}
+
+export const blockedSlotApi = {
+  async getAll() {
+    const res = await fetch("/api/vendor/blocked-slots", {
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<BlockedSlot[]>;
+  },
+
+  async getByVendorId(vendorId: string, date?: string) {
+    const url = date 
+      ? `/api/vendors/${vendorId}/blocked-slots?date=${encodeURIComponent(date)}`
+      : `/api/vendors/${vendorId}/blocked-slots`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<BlockedSlot[]>;
+  },
+
+  async create(data: { date: string; time: string; reason?: string; isRecurring?: boolean; recurringDay?: number }) {
+    const res = await fetch("/api/vendor/blocked-slots", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<BlockedSlot>;
+  },
+
+  async delete(id: string) {
+    const res = await fetch(`/api/vendor/blocked-slots/${id}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error(await res.text());
+  },
+};

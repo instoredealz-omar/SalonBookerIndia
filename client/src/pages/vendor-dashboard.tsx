@@ -1,12 +1,12 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Link, useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, DollarSign, Users, Clock, CheckCircle, XCircle, Upload, Star, Settings, CalendarOff, Tag, BarChart2 } from "lucide-react";
+import { Calendar as CalendarIcon, DollarSign, Users, Clock, CheckCircle, XCircle, Upload, Star, Settings, CalendarOff, Tag, BarChart2, Trash2 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { vendorApi, serviceApi, bookingApi, type Booking } from "@/lib/api";
+import { vendorApi, serviceApi, bookingApi, blockedSlotApi, type Booking, type BlockedSlot } from "@/lib/api";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -14,6 +14,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/lib/AuthContext";
+import { Calendar, momentLocalizer, Views } from "react-big-calendar";
+import moment from "moment";
+import "react-big-calendar/lib/css/react-big-calendar.css";
+import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+const localizer = momentLocalizer(moment);
 
 const chartData = [
   { name: 'Mon', bookings: 4 },
@@ -35,12 +42,22 @@ export default function VendorDashboard() {
   const [uploadPhotosOpen, setUploadPhotosOpen] = useState(false);
   const [blockTimeOpen, setBlockTimeOpen] = useState(false);
   const [hoursOpen, setHoursOpen] = useState(false);
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState<Date | null>(null);
+  const [dateBookingsOpen, setDateBookingsOpen] = useState(false);
   
   const [profileForm, setProfileForm] = useState({
     salonName: "",
     address: "",
     city: "",
     description: "",
+  });
+
+  const [blockSlotForm, setBlockSlotForm] = useState({
+    date: "",
+    time: "",
+    reason: "",
+    isRecurring: false,
+    recurringDay: 0,
   });
 
   const handleLogout = async () => {
@@ -68,6 +85,37 @@ export default function VendorDashboard() {
   const { data: bookings = [], isLoading: bookingsLoading } = useQuery({
     queryKey: ["bookings"],
     queryFn: () => bookingApi.getAll(),
+  });
+
+  const { data: blockedSlots = [] } = useQuery({
+    queryKey: ["blocked-slots"],
+    queryFn: () => blockedSlotApi.getAll(),
+    enabled: !!vendor?.id,
+  });
+
+  const createBlockedSlotMutation = useMutation({
+    mutationFn: (data: { date: string; time: string; reason?: string; isRecurring?: boolean; recurringDay?: number }) =>
+      blockedSlotApi.create(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["blocked-slots"] });
+      setBlockTimeOpen(false);
+      setBlockSlotForm({ date: "", time: "", reason: "", isRecurring: false, recurringDay: 0 });
+      toast({ title: "Time Blocked", description: "The time slot has been blocked successfully." });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message || "Failed to block time slot.", variant: "destructive" });
+    },
+  });
+
+  const deleteBlockedSlotMutation = useMutation({
+    mutationFn: (id: string) => blockedSlotApi.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["blocked-slots"] });
+      toast({ title: "Block Removed", description: "The blocked time slot has been removed." });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message || "Failed to remove blocked slot.", variant: "destructive" });
+    },
   });
 
   const updateStatusMutation = useMutation({
@@ -125,6 +173,106 @@ export default function VendorDashboard() {
 
   const handleSaveProfile = () => {
     updateProfileMutation.mutate(profileForm);
+  };
+
+  const handleBlockSlot = () => {
+    if (!blockSlotForm.date || !blockSlotForm.time) {
+      toast({ title: "Error", description: "Please select date and time", variant: "destructive" });
+      return;
+    }
+    createBlockedSlotMutation.mutate({
+      date: blockSlotForm.date,
+      time: blockSlotForm.time,
+      reason: blockSlotForm.reason || undefined,
+      isRecurring: blockSlotForm.isRecurring,
+      recurringDay: blockSlotForm.isRecurring ? new Date(blockSlotForm.date).getDay() : undefined,
+    });
+  };
+
+  const calendarEvents = useMemo(() => {
+    const events: any[] = [];
+    
+    bookings.forEach(booking => {
+      const dateStr = `${booking.date} ${booking.time}`;
+      const start = moment(dateStr, "YYYY-MM-DD h:mm A").toDate();
+      const end = moment(start).add(60, 'minutes').toDate();
+      
+      events.push({
+        id: booking.id,
+        title: `${booking.serviceName || 'Service'} - ${booking.customerName || 'Customer'}`,
+        start,
+        end,
+        resource: { type: 'booking', data: booking },
+        status: booking.status,
+      });
+    });
+
+    blockedSlots.forEach(slot => {
+      const dateStr = `${slot.date} ${slot.time}`;
+      const start = moment(dateStr, "YYYY-MM-DD h:mm A").toDate();
+      const end = moment(start).add(60, 'minutes').toDate();
+      
+      events.push({
+        id: slot.id,
+        title: slot.reason || 'Blocked',
+        start,
+        end,
+        resource: { type: 'blocked', data: slot },
+        isBlocked: true,
+      });
+    });
+
+    return events;
+  }, [bookings, blockedSlots]);
+
+  const todayDateStr = moment().format("YYYY-MM-DD");
+  const todaysBookings = useMemo(() => {
+    return bookings.filter(b => b.date === todayDateStr);
+  }, [bookings, todayDateStr]);
+
+  const selectedDateBookings = useMemo(() => {
+    if (!selectedCalendarDate) return [];
+    const dateStr = moment(selectedCalendarDate).format("YYYY-MM-DD");
+    return bookings.filter(b => b.date === dateStr);
+  }, [bookings, selectedCalendarDate]);
+
+  const eventStyleGetter = (event: any) => {
+    let backgroundColor = '#3174ad';
+    
+    if (event.isBlocked) {
+      backgroundColor = '#dc2626';
+    } else if (event.status === 'confirmed') {
+      backgroundColor = '#10b981';
+    } else if (event.status === 'pending') {
+      backgroundColor = '#f59e0b';
+    } else if (event.status === 'completed') {
+      backgroundColor = '#6b7280';
+    } else if (event.status === 'rejected') {
+      backgroundColor = '#ef4444';
+    }
+    
+    return {
+      style: {
+        backgroundColor,
+        borderRadius: '6px',
+        opacity: 0.9,
+        color: 'white',
+        border: '0px',
+        display: 'block'
+      }
+    };
+  };
+
+  const handleSelectSlot = (slotInfo: any) => {
+    setSelectedCalendarDate(slotInfo.start);
+    setDateBookingsOpen(true);
+  };
+
+  const handleSelectEvent = (event: any) => {
+    if (event.resource.type === 'booking') {
+      setSelectedCalendarDate(event.start);
+      setDateBookingsOpen(true);
+    }
   };
 
   if (vendorLoading) {
@@ -258,6 +406,111 @@ export default function VendorDashboard() {
             </CardContent>
           </Card>
         </div>
+
+        {/* Today's Bookings Section */}
+        <Card className="mb-8">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <CalendarIcon className="h-5 w-5" />
+              Today's Bookings ({moment().format("MMMM D, YYYY")})
+            </CardTitle>
+            <CardDescription>
+              {todaysBookings.length === 0 
+                ? "No bookings scheduled for today" 
+                : `${todaysBookings.length} appointment${todaysBookings.length > 1 ? 's' : ''} scheduled`
+              }
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {todaysBookings.length === 0 ? (
+              <p className="text-center text-muted-foreground py-4">No appointments scheduled for today</p>
+            ) : (
+              <div className="grid gap-3">
+                {todaysBookings.map(booking => (
+                  <div 
+                    key={booking.id} 
+                    className="flex items-center justify-between p-4 border rounded-lg bg-card"
+                    data-testid={`today-booking-${booking.id}`}
+                  >
+                    <div className="flex items-center gap-4">
+                      <div className="h-10 w-10 rounded-full bg-secondary flex items-center justify-center text-secondary-foreground font-bold">
+                        {booking.customerName?.[0] || "C"}
+                      </div>
+                      <div>
+                        <p className="font-medium">{booking.serviceName || "Service"}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {booking.customerName || "Customer"} at {booking.time}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant={booking.status === 'confirmed' ? 'default' : booking.status === 'completed' ? 'secondary' : 'outline'}>
+                        {booking.status}
+                      </Badge>
+                      {booking.status === 'pending' && (
+                        <div className="flex gap-1">
+                          <Button 
+                            size="icon" 
+                            variant="ghost" 
+                            className="h-8 w-8 text-green-600 hover:text-green-700 hover:bg-green-50"
+                            onClick={() => handleApprove(booking.id)}
+                            disabled={updateStatusMutation.isPending}
+                          >
+                            <CheckCircle className="w-4 h-4" />
+                          </Button>
+                          <Button 
+                            size="icon" 
+                            variant="ghost" 
+                            className="h-8 w-8 text-red-600 hover:text-red-700 hover:bg-red-50"
+                            onClick={() => handleReject(booking.id)}
+                            disabled={updateStatusMutation.isPending}
+                          >
+                            <XCircle className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Schedule Calendar Section */}
+        <Card className="mb-8">
+          <CardHeader>
+            <div className="flex justify-between items-center">
+              <div>
+                <CardTitle>Schedule Calendar</CardTitle>
+                <CardDescription>Click on a date to view bookings. Red slots are blocked.</CardDescription>
+              </div>
+              <div className="flex gap-2">
+                <Badge className="bg-green-500">Confirmed</Badge>
+                <Badge className="bg-yellow-500">Pending</Badge>
+                <Badge className="bg-gray-500">Completed</Badge>
+                <Badge className="bg-red-600">Blocked</Badge>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[500px]">
+              <Calendar
+                localizer={localizer}
+                events={calendarEvents}
+                startAccessor="start"
+                endAccessor="end"
+                style={{ height: '100%' }}
+                views={[Views.MONTH, Views.WEEK, Views.DAY]}
+                defaultView={Views.WEEK}
+                eventPropGetter={eventStyleGetter}
+                onSelectEvent={handleSelectEvent}
+                onSelectSlot={handleSelectSlot}
+                selectable
+              />
+            </div>
+          </CardContent>
+        </Card>
 
         <div className="grid md:grid-cols-7 gap-8">
           <div className="md:col-span-4 lg:col-span-5 space-y-8">
@@ -517,39 +770,162 @@ export default function VendorDashboard() {
 
       {/* Block Time Dialog */}
       <Dialog open={blockTimeOpen} onOpenChange={setBlockTimeOpen}>
-        <DialogContent className="sm:max-w-[400px]">
+        <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
             <DialogTitle>Block Calendar Time</DialogTitle>
-            <DialogDescription>Block off time slots when you're unavailable</DialogDescription>
+            <DialogDescription>Block off time slots when you're unavailable (e.g., lunch breaks, personal time)</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
               <Label htmlFor="blockDate">Date</Label>
-              <Input type="date" id="blockDate" data-testid="input-block-date" />
+              <Input 
+                type="date" 
+                id="blockDate" 
+                value={blockSlotForm.date}
+                onChange={(e) => setBlockSlotForm({ ...blockSlotForm, date: e.target.value })}
+                data-testid="input-block-date" 
+              />
             </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="grid gap-2">
-                <Label htmlFor="startTime">Start Time</Label>
-                <Input type="time" id="startTime" data-testid="input-start-time" />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="endTime">End Time</Label>
-                <Input type="time" id="endTime" data-testid="input-end-time" />
-              </div>
+            <div className="grid gap-2">
+              <Label htmlFor="blockTime">Time Slot</Label>
+              <Select 
+                value={blockSlotForm.time}
+                onValueChange={(value) => setBlockSlotForm({ ...blockSlotForm, time: value })}
+              >
+                <SelectTrigger data-testid="select-block-time">
+                  <SelectValue placeholder="Select time slot" />
+                </SelectTrigger>
+                <SelectContent>
+                  {["9:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "1:00 PM", "2:00 PM", "3:00 PM", "4:00 PM", "5:00 PM", "6:00 PM"].map(time => (
+                    <SelectItem key={time} value={time}>{time}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="grid gap-2">
               <Label htmlFor="reason">Reason (optional)</Label>
-              <Input id="reason" placeholder="e.g., Personal appointment" data-testid="input-reason" />
+              <Input 
+                id="reason" 
+                placeholder="e.g., Lunch break, Personal time"
+                value={blockSlotForm.reason}
+                onChange={(e) => setBlockSlotForm({ ...blockSlotForm, reason: e.target.value })}
+                data-testid="input-reason" 
+              />
             </div>
+            
+            {blockedSlots.length > 0 && (
+              <div className="mt-4">
+                <Label className="mb-2 block">Current Blocked Slots</Label>
+                <div className="border rounded-lg divide-y max-h-[150px] overflow-y-auto">
+                  {blockedSlots.map(slot => (
+                    <div key={slot.id} className="flex items-center justify-between p-3" data-testid={`blocked-slot-${slot.id}`}>
+                      <div>
+                        <p className="text-sm font-medium">{moment(slot.date).format("MMM D, YYYY")} at {slot.time}</p>
+                        {slot.reason && <p className="text-xs text-muted-foreground">{slot.reason}</p>}
+                      </div>
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        className="h-8 w-8 text-red-600 hover:text-red-700"
+                        onClick={() => deleteBlockedSlotMutation.mutate(slot.id)}
+                        disabled={deleteBlockedSlotMutation.isPending}
+                        data-testid={`button-delete-blocked-${slot.id}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setBlockTimeOpen(false)}>Cancel</Button>
-            <Button onClick={() => {
-              toast({ title: "Time Blocked", description: "The time slot has been blocked." });
-              setBlockTimeOpen(false);
-            }} data-testid="button-block-time-save">
-              Block Time
+            <Button 
+              onClick={handleBlockSlot}
+              disabled={createBlockedSlotMutation.isPending}
+              data-testid="button-block-time-save"
+            >
+              {createBlockedSlotMutation.isPending ? "Blocking..." : "Block Time"}
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Date Bookings Dialog - View bookings for a selected date */}
+      <Dialog open={dateBookingsOpen} onOpenChange={setDateBookingsOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>
+              Bookings for {selectedCalendarDate ? moment(selectedCalendarDate).format("MMMM D, YYYY") : ""}
+            </DialogTitle>
+            <DialogDescription>
+              {selectedDateBookings.length === 0 
+                ? "No bookings scheduled for this date" 
+                : `${selectedDateBookings.length} booking${selectedDateBookings.length > 1 ? 's' : ''} scheduled`
+              }
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4">
+            {selectedDateBookings.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                <CalendarIcon className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                <p>No appointments on this day</p>
+              </div>
+            ) : (
+              <div className="space-y-3 max-h-[300px] overflow-y-auto">
+                {selectedDateBookings.map(booking => (
+                  <div 
+                    key={booking.id} 
+                    className="flex items-center justify-between p-4 border rounded-lg"
+                    data-testid={`date-booking-${booking.id}`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="h-10 w-10 rounded-full bg-secondary flex items-center justify-center text-secondary-foreground font-bold">
+                        {booking.customerName?.[0] || "C"}
+                      </div>
+                      <div>
+                        <p className="font-medium">{booking.serviceName || "Service"}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {booking.customerName || "Customer"} at {booking.time}
+                        </p>
+                        <p className="text-xs text-muted-foreground">₹{booking.price}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant={booking.status === 'confirmed' ? 'default' : booking.status === 'completed' ? 'secondary' : 'outline'}>
+                        {booking.status}
+                      </Badge>
+                      {booking.status === 'pending' && (
+                        <div className="flex gap-1">
+                          <Button 
+                            size="icon" 
+                            variant="ghost" 
+                            className="h-8 w-8 text-green-600 hover:text-green-700 hover:bg-green-50"
+                            onClick={() => handleApprove(booking.id)}
+                            disabled={updateStatusMutation.isPending}
+                          >
+                            <CheckCircle className="w-4 h-4" />
+                          </Button>
+                          <Button 
+                            size="icon" 
+                            variant="ghost" 
+                            className="h-8 w-8 text-red-600 hover:text-red-700 hover:bg-red-50"
+                            onClick={() => handleReject(booking.id)}
+                            disabled={updateStatusMutation.isPending}
+                          >
+                            <XCircle className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDateBookingsOpen(false)}>Close</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

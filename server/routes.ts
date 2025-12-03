@@ -11,7 +11,8 @@ import {
   insertPromotionSchema,
   insertFeaturedSlotSchema,
   insertFeaturedOrderSchema,
-  insertVendorPlanSchema
+  insertVendorPlanSchema,
+  insertBlockedSlotSchema
 } from "@shared/schema";
 import bcrypt from "bcrypt";
 
@@ -999,6 +1000,92 @@ export async function registerRoutes(
       res.status(201).json(plan);
     } catch (error: any) {
       res.status(400).json({ error: error.message });
+    }
+  });
+
+  // ============ Blocked Slots Routes ============
+
+  app.get("/api/vendor/blocked-slots", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const user = await storage.getUser(req.session.userId);
+      if (user?.role !== "vendor") {
+        return res.status(403).json({ error: "Vendor access required" });
+      }
+
+      const vendor = await storage.getVendorByUserId(user.id);
+      if (!vendor) {
+        return res.status(404).json({ error: "Vendor profile not found" });
+      }
+
+      const blockedSlots = await storage.getBlockedSlotsByVendorId(vendor.id);
+      res.json(blockedSlots);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/vendors/:vendorId/blocked-slots", async (req, res) => {
+    try {
+      const { date } = req.query;
+      if (date && typeof date === "string") {
+        const blockedSlots = await storage.getBlockedSlotsForDate(req.params.vendorId, date);
+        res.json(blockedSlots);
+      } else {
+        const blockedSlots = await storage.getBlockedSlotsByVendorId(req.params.vendorId);
+        res.json(blockedSlots);
+      }
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/vendor/blocked-slots", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const user = await storage.getUser(req.session.userId);
+      if (user?.role !== "vendor") {
+        return res.status(403).json({ error: "Vendor access required" });
+      }
+
+      const vendor = await storage.getVendorByUserId(user.id);
+      if (!vendor) {
+        return res.status(404).json({ error: "Vendor profile not found" });
+      }
+
+      const validatedData = insertBlockedSlotSchema.parse({
+        ...req.body,
+        vendorId: vendor.id,
+      });
+
+      const blockedSlot = await storage.createBlockedSlot(validatedData);
+      res.status(201).json(blockedSlot);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  app.delete("/api/vendor/blocked-slots/:id", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const user = await storage.getUser(req.session.userId);
+      if (user?.role !== "vendor") {
+        return res.status(403).json({ error: "Vendor access required" });
+      }
+
+      await storage.deleteBlockedSlot(req.params.id);
+      res.status(204).send();
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
     }
   });
 
