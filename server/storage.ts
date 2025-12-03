@@ -10,11 +10,31 @@ import {
 import { db } from "./db";
 import { eq, and, desc, sql } from "drizzle-orm";
 
+export interface VendorCommissionStats {
+  vendorId: string;
+  salonName: string;
+  totalBookings: number;
+  completedBookings: number;
+  totalRevenue: number;
+  totalCommission: number;
+}
+
+export interface AdminStats {
+  totalVendors: number;
+  totalUsers: number;
+  totalBookings: number;
+  completedBookings: number;
+  totalRevenue: number;
+  totalCommission: number;
+  pendingApprovals: number;
+}
+
 export interface IStorage {
   // Users
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  getAllUsers(): Promise<User[]>;
   
   // Vendors
   getVendor(id: string): Promise<Vendor | undefined>;
@@ -51,6 +71,10 @@ export interface IStorage {
   createBanner(banner: InsertBanner): Promise<Banner>;
   updateBanner(id: string, banner: Partial<InsertBanner>): Promise<Banner | undefined>;
   deleteBanner(id: string): Promise<void>;
+  
+  // Admin Stats & Commission
+  getAdminStats(): Promise<AdminStats>;
+  getVendorCommissionStats(): Promise<VendorCommissionStats[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -68,6 +92,10 @@ export class DatabaseStorage implements IStorage {
   async createUser(insertUser: InsertUser): Promise<User> {
     const [user] = await db.insert(users).values(insertUser).returning();
     return user;
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    return await db.select().from(users);
   }
 
   // Vendors
@@ -143,7 +171,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createBooking(booking: InsertBooking): Promise<Booking> {
-    const [newBooking] = await db.insert(bookings).values(booking).returning();
+    const commission = Math.round(booking.price * 0.15);
+    const [newBooking] = await db.insert(bookings).values({
+      ...booking,
+      commission,
+    }).returning();
     return newBooking;
   }
 
@@ -203,6 +235,48 @@ export class DatabaseStorage implements IStorage {
 
   async deleteBanner(id: string): Promise<void> {
     await db.delete(banners).where(eq(banners.id, id));
+  }
+
+  // Admin Stats & Commission
+  async getAdminStats(): Promise<AdminStats> {
+    const allVendors = await db.select().from(vendors);
+    const allUsers = await db.select().from(users);
+    const allBookings = await db.select().from(bookings);
+    
+    const completedBookings = allBookings.filter(b => b.status === "completed");
+    const totalRevenue = completedBookings.reduce((sum, b) => sum + b.price, 0);
+    const totalCommission = completedBookings.reduce((sum, b) => sum + b.commission, 0);
+    
+    return {
+      totalVendors: allVendors.length,
+      totalUsers: allUsers.filter(u => u.role === "customer").length,
+      totalBookings: allBookings.length,
+      completedBookings: completedBookings.length,
+      totalRevenue,
+      totalCommission,
+      pendingApprovals: allBookings.filter(b => b.status === "pending").length,
+    };
+  }
+
+  async getVendorCommissionStats(): Promise<VendorCommissionStats[]> {
+    const allVendors = await db.select().from(vendors);
+    const allBookings = await db.select().from(bookings);
+    
+    return allVendors.map(vendor => {
+      const vendorBookings = allBookings.filter(b => b.vendorId === vendor.id);
+      const completedBookings = vendorBookings.filter(b => b.status === "completed");
+      const totalRevenue = completedBookings.reduce((sum, b) => sum + b.price, 0);
+      const totalCommission = completedBookings.reduce((sum, b) => sum + b.commission, 0);
+      
+      return {
+        vendorId: vendor.id,
+        salonName: vendor.salonName,
+        totalBookings: vendorBookings.length,
+        completedBookings: completedBookings.length,
+        totalRevenue,
+        totalCommission,
+      };
+    });
   }
 }
 
