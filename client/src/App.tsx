@@ -4,7 +4,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/lib/AuthContext";
-import { ProtectedRoute, AuthRedirect, PublicRoute } from "@/components/ProtectedRoute";
+import { ProtectedRoute, AuthRedirect, PublicRoute, CustomerPublicRoute } from "@/components/ProtectedRoute";
 import NotFound from "@/pages/not-found";
 
 import Home from "@/pages/home";
@@ -27,11 +27,11 @@ import RegisterPage from "@/pages/register";
 function Router() {
   return (
     <Switch>
-      {/* Public Routes - Anyone can access */}
+      {/* Customer/Public Routes - Vendors and Admins are redirected to their dashboards */}
       <Route path="/">
-        <PublicRoute>
+        <CustomerPublicRoute>
           <Home />
-        </PublicRoute>
+        </CustomerPublicRoute>
       </Route>
       <Route path="/login">
         <AuthRedirect>

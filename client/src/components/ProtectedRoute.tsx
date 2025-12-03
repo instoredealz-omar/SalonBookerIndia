@@ -67,6 +67,32 @@ export function PublicRoute({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+export function CustomerPublicRoute({ children }: { children: ReactNode }) {
+  const { user, isLoading, isAuthenticated } = useAuth();
+  const [, setLocation] = useLocation();
+
+  const isVendorOrAdmin = isAuthenticated && user && (user.role === "vendor" || user.role === "admin");
+
+  useEffect(() => {
+    if (isLoading) return;
+
+    if (isVendorOrAdmin && user) {
+      const redirect = getDefaultRedirect(user.role);
+      setLocation(redirect);
+    }
+  }, [isLoading, isVendorOrAdmin, user, setLocation]);
+
+  if (isLoading) {
+    return <LoadingSkeleton />;
+  }
+
+  if (isVendorOrAdmin) {
+    return <LoadingSkeleton />;
+  }
+
+  return <>{children}</>;
+}
+
 export function AuthRedirect({ children }: { children: ReactNode }) {
   const { user, isLoading, isAuthenticated } = useAuth();
   const [, setLocation] = useLocation();
