@@ -176,102 +176,106 @@ export default function Home() {
   return (
     <Layout>
       {/* Hero Section */}
-      <section className="relative h-[600px] w-full overflow-hidden flex items-center">
+      <section className="relative min-h-[500px] md:h-[600px] w-full overflow-hidden flex items-center py-8 md:py-0">
         <div className="absolute inset-0 z-0">
           <img 
             src={heroImage} 
             alt="Hero Background" 
             className="w-full h-full object-cover object-center opacity-90"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-background/90 via-background/50 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-b md:bg-gradient-to-r from-background/95 via-background/70 to-background/30 md:to-transparent" />
         </div>
         
-        <div className="container mx-auto px-4 relative z-10 grid md:grid-cols-2 gap-12 items-center">
+        <div className="container mx-auto px-4 relative z-10 grid md:grid-cols-2 gap-6 md:gap-12 items-center">
           <div className="max-w-2xl animate-in slide-in-from-left duration-700 fade-in">
-            <Badge className="mb-4 bg-primary/20 text-primary-foreground hover:bg-primary/30 border-none text-foreground px-3 py-1">
-              <Sparkles className="w-3 h-3 mr-2 inline" /> #1 Beauty Marketplace in India
+            <Badge className="mb-3 md:mb-4 bg-primary/20 text-primary-foreground hover:bg-primary/30 border-none text-foreground px-3 py-1 text-xs md:text-sm">
+              <Sparkles className="w-3 h-3 mr-1.5 md:mr-2 inline" /> #1 Beauty Marketplace in India
             </Badge>
-            <h1 className="font-serif text-5xl md:text-7xl font-bold leading-[1.1] mb-6 text-foreground">
+            <h1 className="font-serif text-3xl sm:text-4xl md:text-5xl lg:text-7xl font-bold leading-[1.1] mb-4 md:mb-6 text-foreground">
               Discover Your <br/>
               <span className="text-primary-foreground italic">Inner Glow</span>
             </h1>
-            <p className="text-lg text-muted-foreground mb-8 max-w-lg">
+            <p className="text-sm md:text-lg text-muted-foreground mb-6 md:mb-8 max-w-lg">
               Book appointments at the best salons, spas, and dermatology clinics near you. Verified reviews, real-time availability.
             </p>
             
-            <div className="bg-card/80 backdrop-blur-sm p-2 rounded-xl shadow-lg border border-border/50 max-w-2xl flex flex-col md:flex-row gap-2">
+            <div className="bg-card/90 backdrop-blur-sm p-3 md:p-2 rounded-xl shadow-lg border border-border/50 max-w-2xl flex flex-col gap-3 md:gap-2 md:flex-row">
               <div className="relative flex-1">
                 <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <Input 
                   placeholder="City or Locality" 
-                  className="pl-9 border-transparent bg-transparent focus-visible:ring-0"
+                  className="pl-9 border-transparent bg-transparent focus-visible:ring-0 h-11 md:h-10 touch-target"
                   value={locationQuery}
                   onChange={(e) => setLocationQuery(e.target.value)}
                   data-testid="input-location"
                 />
               </div>
               <div className="h-px md:h-auto md:w-px bg-border" />
-              <div className="relative flex-[2]">
+              <div className="relative flex-1 md:flex-[2]">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <Input 
-                  placeholder="Search for 'Facial', 'Haircut'..." 
-                  className="pl-9 border-transparent bg-transparent focus-visible:ring-0"
+                  placeholder="Search 'Facial', 'Haircut'..." 
+                  className="pl-9 border-transparent bg-transparent focus-visible:ring-0 h-11 md:h-10 touch-target"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleSearch()}
                   data-testid="input-search"
                 />
               </div>
-              <div className="h-px md:h-auto md:w-px bg-border" />
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button 
-                    variant="ghost" 
-                    className="justify-start font-normal px-3 border-transparent hover:bg-transparent"
-                    data-testid="button-date-picker"
-                  >
-                    <CalendarDays className="w-4 h-4 mr-2 text-muted-foreground" />
-                    <span className={selectedDate ? "text-foreground" : "text-muted-foreground"}>
-                      {selectedDate ? format(selectedDate, "MMM d") : "Any Date"}
-                    </span>
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={selectedDate}
-                    onSelect={setSelectedDate}
-                    disabled={(date) => date < new Date(new Date().setHours(0,0,0,0))}
-                    initialFocus
-                  />
-                  {selectedDate && (
-                    <div className="p-2 border-t">
-                      <Button 
-                        variant="ghost" 
-                        size="sm" 
-                        className="w-full text-muted-foreground"
-                        onClick={() => setSelectedDate(undefined)}
-                      >
-                        Clear date
-                      </Button>
-                    </div>
-                  )}
-                </PopoverContent>
-              </Popover>
-              <Button onClick={handleSearch} className="md:w-auto" data-testid="button-search">
-                Search
-              </Button>
+              <div className="hidden md:block h-px md:h-auto md:w-px bg-border" />
+              <div className="flex gap-2">
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button 
+                      variant="outline" 
+                      className="flex-1 md:flex-none justify-start font-normal px-3 h-11 md:h-10 touch-target"
+                      data-testid="button-date-picker"
+                    >
+                      <CalendarDays className="w-4 h-4 mr-2 text-muted-foreground" />
+                      <span className={selectedDate ? "text-foreground" : "text-muted-foreground"}>
+                        {selectedDate ? format(selectedDate, "MMM d") : "Any Date"}
+                      </span>
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      mode="single"
+                      selected={selectedDate}
+                      onSelect={setSelectedDate}
+                      disabled={(date) => date < new Date(new Date().setHours(0,0,0,0))}
+                      initialFocus
+                    />
+                    {selectedDate && (
+                      <div className="p-2 border-t">
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          className="w-full text-muted-foreground"
+                          onClick={() => setSelectedDate(undefined)}
+                        >
+                          Clear date
+                        </Button>
+                      </div>
+                    )}
+                  </PopoverContent>
+                </Popover>
+                <Button onClick={handleSearch} className="flex-1 md:flex-none h-11 md:h-10 touch-target" data-testid="button-search">
+                  <Search className="w-4 h-4 md:hidden" />
+                  <span className="hidden md:inline">Search</span>
+                </Button>
+              </div>
             </div>
             
             {bookingCount > 0 && (
-              <div className="mt-6 flex items-center gap-2 text-sm">
-                <div className="flex items-center gap-2 px-4 py-2 bg-green-500/10 border border-green-500/20 rounded-full">
+              <div className="mt-4 md:mt-6 flex items-center gap-2 text-xs md:text-sm">
+                <div className="flex items-center gap-2 px-3 md:px-4 py-1.5 md:py-2 bg-green-500/10 border border-green-500/20 rounded-full">
                   <span className="relative flex h-2 w-2">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
                   </span>
                   <span className="font-semibold text-green-700 dark:text-green-400">{bookingCount.toLocaleString()}</span>
-                  <span className="text-muted-foreground">appointments booked today</span>
+                  <span className="text-muted-foreground hidden sm:inline">appointments booked today</span>
+                  <span className="text-muted-foreground sm:hidden">booked today</span>
                 </div>
               </div>
             )}
@@ -376,29 +380,29 @@ export default function Home() {
       )}
 
       {/* Categories Section */}
-      <section className="py-20 bg-secondary/30">
+      <section className="py-12 md:py-20 bg-secondary/30">
         <div className="container mx-auto px-4">
-          <div className="flex justify-between items-end mb-10">
+          <div className="flex justify-between items-end mb-6 md:mb-10">
             <div>
-              <h2 className="font-serif text-3xl font-bold mb-2">Browse by Category</h2>
-              <p className="text-muted-foreground">Find exactly what you need</p>
+              <h2 className="font-serif text-2xl md:text-3xl font-bold mb-1 md:mb-2">Browse by Category</h2>
+              <p className="text-sm md:text-base text-muted-foreground">Find exactly what you need</p>
             </div>
-            <Button variant="ghost" className="text-primary-foreground" onClick={() => setLocation("/search")} data-testid="button-view-all-categories">View all <ArrowRight className="w-4 h-4 ml-1" /></Button>
+            <Button variant="ghost" size="sm" className="text-primary-foreground hidden sm:flex" onClick={() => setLocation("/search")} data-testid="button-view-all-categories">View all <ArrowRight className="w-4 h-4 ml-1" /></Button>
           </div>
           
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3 md:gap-4">
             {categories.length > 0 ? (
               categories.map((cat) => (
                 <div 
                   key={cat} 
-                  className="group cursor-pointer bg-card hover:bg-primary/10 transition-colors p-6 rounded-xl border flex flex-col items-center justify-center gap-3 text-center h-40 shadow-sm hover:shadow-md"
+                  className="group cursor-pointer bg-card hover:bg-primary/10 transition-colors p-3 md:p-6 rounded-xl border flex flex-col items-center justify-center gap-2 md:gap-3 text-center h-24 md:h-40 shadow-sm hover:shadow-md active:scale-95"
                   onClick={() => setLocation(`/search?category=${encodeURIComponent(cat)}`)}
                   data-testid={`category-${cat.toLowerCase().replace(/\s+/g, '-')}`}
                 >
-                  <div className="w-12 h-12 rounded-full bg-secondary flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">
+                  <div className="w-10 h-10 md:w-12 md:h-12 rounded-full bg-secondary flex items-center justify-center text-xl md:text-2xl group-hover:scale-110 transition-transform">
                     {getEmoji(cat)}
                   </div>
-                  <span className="font-medium">{cat}</span>
+                  <span className="font-medium text-xs md:text-sm line-clamp-1">{cat}</span>
                 </div>
               ))
             ) : (
@@ -406,6 +410,12 @@ export default function Home() {
                 No categories available yet
               </div>
             )}
+          </div>
+          
+          <div className="sm:hidden mt-4 text-center">
+            <Button variant="outline" size="sm" onClick={() => setLocation("/search")} data-testid="button-view-all-categories-mobile">
+              View all categories <ArrowRight className="w-4 h-4 ml-1" />
+            </Button>
           </div>
         </div>
       </section>
@@ -515,16 +525,16 @@ export default function Home() {
       )}
 
       {/* Featured Salons */}
-      <section className="py-20">
+      <section className="py-12 md:py-20">
         <div className="container mx-auto px-4">
-          <div className="text-center max-w-2xl mx-auto mb-12">
-            <h2 className="font-serif text-4xl font-bold mb-4">Featured Salons</h2>
-            <p className="text-muted-foreground">
+          <div className="text-center max-w-2xl mx-auto mb-8 md:mb-12">
+            <h2 className="font-serif text-2xl md:text-4xl font-bold mb-2 md:mb-4">Featured Salons</h2>
+            <p className="text-sm md:text-base text-muted-foreground">
               Hand-picked top rated salons and spas for an exclusive experience.
             </p>
           </div>
           
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-8">
             {vendors.map((vendor) => (
               <SalonCard key={vendor.id} vendor={vendor} />
             ))}

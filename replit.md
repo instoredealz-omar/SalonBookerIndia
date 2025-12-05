@@ -173,6 +173,33 @@ The `storage.ts` interface provides a clean abstraction over database operations
 - Cartographer and dev banner plugins for Replit IDE integration
 - WebSocket constructor override for Neon serverless compatibility
 
+### Mobile & PWA Support
+
+**Progressive Web App (PWA)**
+- Web manifest (`manifest.webmanifest`) for installable app experience on iOS/Android
+- Multiple icon sizes (72x72 to 512x512) for all device resolutions
+- Service worker (`sw.js`) for offline caching and faster loading
+- Stale-while-revalidate caching strategy for API responses
+
+**Mobile Meta Tags**
+- Apple mobile web app capable meta tags for full-screen mode
+- Theme color matching app branding (#e8b4b8 - rose gold)
+- Viewport with proper touch support and safe area coverage
+- Status bar styling for iOS home screen apps
+
+**Mobile UX Features**
+- Bottom navigation bar with touch-friendly 44px touch targets
+- Safe area inset support for notched phones (iPhone X+)
+- Active state feedback with scale animations
+- Responsive hero section (500px mobile, 600px desktop)
+- Optimized category grid (3 columns mobile, 6 columns desktop)
+- Mobile-first form inputs with 16px font size to prevent zoom on iOS
+
+**Responsive Breakpoints**
+- Mobile: < 640px (sm breakpoint)
+- Tablet: 768px (md breakpoint)
+- Desktop: 1024px+ (lg breakpoint)
+
 ## External Dependencies
 
 ### Database

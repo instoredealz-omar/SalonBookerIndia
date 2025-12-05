@@ -306,42 +306,48 @@ export function Navbar() {
         </div>
       </nav>
 
-      <div className="md:hidden fixed bottom-0 left-0 right-0 bg-background border-t z-50 h-16 flex items-center justify-around px-2 shadow-lg pb-safe">
-        {!isVendor && !isAdmin ? (
-          <>
-            <Link href="/" className={`flex flex-col items-center justify-center w-full h-full ${location === '/' ? 'text-primary' : 'text-muted-foreground'}`}>
-              <Home className="w-5 h-5 mb-1" />
-              <span className="text-[10px]">Home</span>
-            </Link>
-            <Link href="/search" className={`flex flex-col items-center justify-center w-full h-full ${location === '/search' ? 'text-primary' : 'text-muted-foreground'}`}>
-              <Search className="w-5 h-5 mb-1" />
-              <span className="text-[10px]">Explore</span>
-            </Link>
-            <Link href="/bookings" className={`flex flex-col items-center justify-center w-full h-full ${location === '/bookings' ? 'text-primary' : 'text-muted-foreground'}`}>
-              <Calendar className="w-5 h-5 mb-1" />
-              <span className="text-[10px]">Bookings</span>
-            </Link>
-            <Link href="/profile" className={`flex flex-col items-center justify-center w-full h-full ${location === '/profile' ? 'text-primary' : 'text-muted-foreground'}`}>
-              <UserIcon className="w-5 h-5 mb-1" />
-              <span className="text-[10px]">Profile</span>
-            </Link>
-          </>
-        ) : isVendor ? (
-          <>
-            <Link href="/vendor" className={`flex flex-col items-center justify-center w-full h-full ${location === '/vendor' ? 'text-primary' : 'text-muted-foreground'}`}>
-              <LayoutDashboard className="w-5 h-5 mb-1" />
-              <span className="text-[10px]">Dash</span>
-            </Link>
-            <Link href="/vendor/calendar" className={`flex flex-col items-center justify-center w-full h-full ${location === '/vendor/calendar' ? 'text-primary' : 'text-muted-foreground'}`}>
-              <Calendar className="w-5 h-5 mb-1" />
-              <span className="text-[10px]">Calendar</span>
-            </Link>
-            <Link href="/vendor/services" className={`flex flex-col items-center justify-center w-full h-full ${location === '/vendor/services' ? 'text-primary' : 'text-muted-foreground'}`}>
-              <Briefcase className="w-5 h-5 mb-1" />
-              <span className="text-[10px]">Services</span>
-            </Link>
-          </>
-        ) : null}
+      <div className="md:hidden fixed bottom-0 left-0 right-0 bg-background/95 backdrop-blur-md border-t z-50 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] pb-safe">
+        <div className="h-16 flex items-center justify-around px-2">
+          {!isVendor && !isAdmin ? (
+            <>
+              <Link href="/" className={`flex flex-col items-center justify-center flex-1 h-full py-2 touch-target transition-colors active:scale-95 ${location === '/' ? 'text-primary' : 'text-muted-foreground'}`} data-testid="nav-home">
+                <Home className="w-6 h-6 mb-0.5" />
+                <span className="text-[11px] font-medium">Home</span>
+              </Link>
+              <Link href="/search" className={`flex flex-col items-center justify-center flex-1 h-full py-2 touch-target transition-colors active:scale-95 ${location === '/search' ? 'text-primary' : 'text-muted-foreground'}`} data-testid="nav-explore">
+                <Search className="w-6 h-6 mb-0.5" />
+                <span className="text-[11px] font-medium">Explore</span>
+              </Link>
+              <Link href="/bookings" className={`flex flex-col items-center justify-center flex-1 h-full py-2 touch-target transition-colors active:scale-95 ${location === '/bookings' ? 'text-primary' : 'text-muted-foreground'}`} data-testid="nav-bookings">
+                <Calendar className="w-6 h-6 mb-0.5" />
+                <span className="text-[11px] font-medium">Bookings</span>
+              </Link>
+              <Link href="/profile" className={`flex flex-col items-center justify-center flex-1 h-full py-2 touch-target transition-colors active:scale-95 ${location === '/profile' ? 'text-primary' : 'text-muted-foreground'}`} data-testid="nav-profile">
+                <UserIcon className="w-6 h-6 mb-0.5" />
+                <span className="text-[11px] font-medium">Profile</span>
+              </Link>
+            </>
+          ) : isVendor ? (
+            <>
+              <Link href="/vendor" className={`flex flex-col items-center justify-center flex-1 h-full py-2 touch-target transition-colors active:scale-95 ${location === '/vendor' ? 'text-primary' : 'text-muted-foreground'}`} data-testid="nav-vendor-dashboard">
+                <LayoutDashboard className="w-6 h-6 mb-0.5" />
+                <span className="text-[11px] font-medium">Dashboard</span>
+              </Link>
+              <Link href="/vendor/calendar" className={`flex flex-col items-center justify-center flex-1 h-full py-2 touch-target transition-colors active:scale-95 ${location === '/vendor/calendar' ? 'text-primary' : 'text-muted-foreground'}`} data-testid="nav-vendor-calendar">
+                <Calendar className="w-6 h-6 mb-0.5" />
+                <span className="text-[11px] font-medium">Calendar</span>
+              </Link>
+              <Link href="/vendor/services" className={`flex flex-col items-center justify-center flex-1 h-full py-2 touch-target transition-colors active:scale-95 ${location === '/vendor/services' ? 'text-primary' : 'text-muted-foreground'}`} data-testid="nav-vendor-services">
+                <Briefcase className="w-6 h-6 mb-0.5" />
+                <span className="text-[11px] font-medium">Services</span>
+              </Link>
+              <Link href="/vendor/promotions" className={`flex flex-col items-center justify-center flex-1 h-full py-2 touch-target transition-colors active:scale-95 ${location === '/vendor/promotions' ? 'text-primary' : 'text-muted-foreground'}`} data-testid="nav-vendor-promotions">
+                <Sparkles className="w-6 h-6 mb-0.5" />
+                <span className="text-[11px] font-medium">Promos</span>
+              </Link>
+            </>
+          ) : null}
+        </div>
       </div>
 
       <Dialog open={showAuthDialog} onOpenChange={setShowAuthDialog}>
