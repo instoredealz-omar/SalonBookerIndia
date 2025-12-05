@@ -324,6 +324,8 @@ export default function VendorCalendar() {
                 onSelectEvent={(event) => setSelectedEvent(event)}
                 onSelectSlot={handleSelectSlot}
                 selectable
+                min={new Date(1970, 0, 1, 8, 0, 0)}
+                max={new Date(1970, 0, 1, 23, 0, 0)}
               />
             )}
           </CardContent>
@@ -452,11 +454,12 @@ export default function VendorCalendar() {
                     <SelectValue placeholder="Select time" />
                   </SelectTrigger>
                   <SelectContent>
-                    {Array.from({ length: 24 }, (_, i) => {
-                      const hour = i % 12 || 12;
-                      const period = i < 12 ? 'AM' : 'PM';
+                    {Array.from({ length: 15 }, (_, i) => {
+                      const hour24 = i + 8;
+                      const hour = hour24 % 12 || 12;
+                      const period = hour24 < 12 ? 'AM' : 'PM';
                       return (
-                        <SelectItem key={i} value={`${hour}:00 ${period}`}>
+                        <SelectItem key={hour24} value={`${hour}:00 ${period}`}>
                           {hour}:00 {period}
                         </SelectItem>
                       );
