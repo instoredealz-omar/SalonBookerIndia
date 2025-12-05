@@ -146,6 +146,7 @@ export interface IStorage {
   // Stats
   getTodaysBookingCount(): Promise<number>;
   getNewVendors(limit?: number): Promise<Vendor[]>;
+  getVendorCategoryAndTopServices(vendorId: string): Promise<{ category: string | null; topServices: { name: string; price: number }[] }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -783,6 +784,28 @@ export class DatabaseStorage implements IStorage {
 
   async getNewVendors(limit: number = 6): Promise<Vendor[]> {
     return await db.select().from(vendors).orderBy(desc(vendors.createdAt)).limit(limit);
+  }
+
+  async getVendorCategoryAndTopServices(vendorId: string): Promise<{ category: string | null; topServices: { name: string; price: number }[] }> {
+    const vendorServices = await db.select().from(services).where(eq(services.vendorId, vendorId));
+    
+    if (vendorServices.length === 0) {
+      return { category: null, topServices: [] };
+    }
+    
+    const categoryCounts: Record<string, number> = {};
+    vendorServices.forEach(s => {
+      categoryCounts[s.category] = (categoryCounts[s.category] || 0) + 1;
+    });
+    
+    const primaryCategory = Object.entries(categoryCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+    
+    const topServices = vendorServices
+      .sort((a, b) => b.price - a.price)
+      .slice(0, 3)
+      .map(s => ({ name: s.name, price: s.price }));
+    
+    return { category: primaryCategory, topServices };
   }
 }
 

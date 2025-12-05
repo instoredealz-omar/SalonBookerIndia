@@ -22,6 +22,8 @@ export interface Vendor {
   closingHour: string;
   rating?: number;
   reviewCount?: number;
+  category?: string;
+  topServices?: { name: string; price: number }[];
 }
 
 export interface Service {

@@ -129,11 +129,12 @@ export async function registerRoutes(
         ? await storage.getFeaturedVendors() 
         : await storage.getAllVendors();
       
-      // Enrich with rating stats
+      // Enrich with rating stats, category, and top services
       const enrichedVendors = await Promise.all(
         vendors.map(async (vendor) => {
           const stats = await storage.getVendorRatingStats(vendor.id);
-          return { ...vendor, ...stats };
+          const categoryAndServices = await storage.getVendorCategoryAndTopServices(vendor.id);
+          return { ...vendor, ...stats, ...categoryAndServices };
         })
       );
       
@@ -151,7 +152,8 @@ export async function registerRoutes(
       const vendorsWithRatings = await Promise.all(
         newVendors.map(async (vendor) => {
           const stats = await storage.getVendorRatingStats(vendor.id);
-          return { ...vendor, ...stats };
+          const categoryAndServices = await storage.getVendorCategoryAndTopServices(vendor.id);
+          return { ...vendor, ...stats, ...categoryAndServices };
         })
       );
       
@@ -169,7 +171,8 @@ export async function registerRoutes(
       }
       
       const stats = await storage.getVendorRatingStats(vendor.id);
-      res.json({ ...vendor, ...stats });
+      const categoryAndServices = await storage.getVendorCategoryAndTopServices(vendor.id);
+      res.json({ ...vendor, ...stats, ...categoryAndServices });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

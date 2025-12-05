@@ -6,13 +6,16 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Slider } from "@/components/ui/slider";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
-import { Search, MapPin, SlidersHorizontal, X, Star, ArrowUpDown } from "lucide-react";
+import { Search, MapPin, SlidersHorizontal, X, Star, ArrowUpDown, CalendarDays } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { vendorApi, serviceApi, type Vendor } from "@/lib/api";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLocation } from "wouter";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { format, parse } from "date-fns";
 
 type SortOption = "popular" | "rating" | "price-low" | "price-high" | null;
 
@@ -22,15 +25,31 @@ export default function SearchResults() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<SortOption>(null);
   const [minRating, setMinRating] = useState<number | null>(null);
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
   const [, setWouterLocation] = useLocation();
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const category = params.get("category");
+    const q = params.get("q");
+    const city = params.get("city");
+    const date = params.get("date");
+    
     if (category) {
       setSelectedCategory(category);
       setSearchQuery(category);
+    }
+    if (q) {
+      setSearchQuery(q);
+    }
+    if (city) {
+      setLocationFilter(city);
+    }
+    if (date) {
+      try {
+        setSelectedDate(parse(date, "yyyy-MM-dd", new Date()));
+      } catch (e) {}
     }
   }, []);
 
@@ -51,7 +70,12 @@ export default function SearchResults() {
       
       const matchesRating = minRating === null || (vendor.rating || 0) >= minRating;
       
-      return matchesLocation && matchesSearch && matchesRating;
+      const matchesDate = !selectedDate || (() => {
+        const dayOfWeek = selectedDate.getDay();
+        return dayOfWeek >= 1 && dayOfWeek <= 6;
+      })();
+      
+      return matchesLocation && matchesSearch && matchesRating && matchesDate;
     });
 
     if (sortBy === "rating") {
@@ -61,7 +85,7 @@ export default function SearchResults() {
     }
 
     return result;
-  }, [vendors, locationFilter, searchQuery, minRating, sortBy]);
+  }, [vendors, locationFilter, searchQuery, minRating, sortBy, selectedDate]);
 
   const clearCategory = () => {
     setSelectedCategory(null);
@@ -75,10 +99,11 @@ export default function SearchResults() {
     setSelectedCategory(null);
     setSortBy(null);
     setMinRating(null);
+    setSelectedDate(undefined);
     setWouterLocation("/search");
   };
 
-  const hasActiveFilters = searchQuery || locationFilter || selectedCategory || sortBy || minRating;
+  const hasActiveFilters = searchQuery || locationFilter || selectedCategory || sortBy || minRating || selectedDate;
 
   const FilterContent = () => (
     <div className="space-y-6">
@@ -223,6 +248,16 @@ export default function SearchResults() {
                   />
                 </Badge>
               )}
+              {selectedDate && (
+                <Badge variant="secondary" className="flex items-center gap-1 bg-emerald-100 text-emerald-700">
+                  Date: {format(selectedDate, "MMM d, yyyy")}
+                  <X 
+                    className="w-3 h-3 cursor-pointer hover:text-destructive" 
+                    onClick={() => setSelectedDate(undefined)}
+                    data-testid="button-clear-date"
+                  />
+                </Badge>
+              )}
             </div>
           )}
           
@@ -272,6 +307,42 @@ export default function SearchResults() {
                 data-testid="input-search"
               />
             </div>
+            <div className="h-px md:h-auto md:w-px bg-border" />
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button 
+                  variant="ghost" 
+                  className="justify-start font-normal px-3 border-transparent hover:bg-transparent shrink-0"
+                  data-testid="button-date-picker"
+                >
+                  <CalendarDays className="w-4 h-4 mr-2 text-muted-foreground" />
+                  <span className={selectedDate ? "text-foreground" : "text-muted-foreground"}>
+                    {selectedDate ? format(selectedDate, "MMM d") : "Any Date"}
+                  </span>
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  selected={selectedDate}
+                  onSelect={setSelectedDate}
+                  disabled={(date) => date < new Date(new Date().setHours(0,0,0,0))}
+                  initialFocus
+                />
+                {selectedDate && (
+                  <div className="p-2 border-t">
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      className="w-full text-muted-foreground"
+                      onClick={() => setSelectedDate(undefined)}
+                    >
+                      Clear date
+                    </Button>
+                  </div>
+                )}
+              </PopoverContent>
+            </Popover>
             <Button className="md:w-32" data-testid="button-search">Search</Button>
           </div>
         </div>

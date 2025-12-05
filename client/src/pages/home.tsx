@@ -1,15 +1,18 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { useLocation } from "wouter";
 import { Layout } from "@/components/layout/Layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
-import { Search, MapPin, ArrowRight, Sparkles, Tag, Percent, Package, Clock, CalendarDays, TrendingUp } from "lucide-react";
+import { Search, MapPin, ArrowRight, Sparkles, Tag, Percent, Package, Clock, CalendarDays, TrendingUp, Navigation2, Loader2 } from "lucide-react";
 import { SalonCard } from "@/components/SalonCard";
 import { Badge } from "@/components/ui/badge";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
 import heroImage from "@assets/generated_images/close_up_of_a_woman_with_glowing_skin_and_beautiful_hair.png";
 import { useQuery } from "@tanstack/react-query";
 import { vendorApi, categoryApi, promotionApi, featuredPlacementApi, statsApi, type Vendor, type Promotion, type FeaturedPlacement } from "@/lib/api";
+import { format } from "date-fns";
 
 const categoryEmojis: Record<string, string> = {
   "Hair Care": "💇‍♀️",
@@ -38,6 +41,9 @@ export default function Home() {
   const [bookingCount, setBookingCount] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
   const [locationQuery, setLocationQuery] = useState("");
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
+  const [userCity, setUserCity] = useState<string | null>(null);
+  const [locationLoading, setLocationLoading] = useState(false);
   
   const { data: vendors = [] } = useQuery({
     queryKey: ["vendors"],
@@ -85,12 +91,55 @@ export default function Home() {
     }
   }, [todaysStats]);
 
+  useEffect(() => {
+    const detectLocation = async () => {
+      if (!navigator.geolocation) return;
+      
+      setLocationLoading(true);
+      
+      navigator.geolocation.getCurrentPosition(
+        async (position) => {
+          try {
+            const { latitude, longitude } = position.coords;
+            const response = await fetch(
+              `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`
+            );
+            const data = await response.json();
+            const city = data.address?.city || data.address?.town || data.address?.village || data.address?.state_district;
+            if (city) {
+              setUserCity(city);
+            }
+          } catch (error) {
+            console.log("Could not detect city");
+          } finally {
+            setLocationLoading(false);
+          }
+        },
+        () => {
+          setLocationLoading(false);
+        },
+        { timeout: 5000 }
+      );
+    };
+    
+    detectLocation();
+  }, []);
+
+  const nearbyVendors = useMemo(() => {
+    if (!userCity) return [];
+    return vendors.filter(v => 
+      v.city.toLowerCase().includes(userCity.toLowerCase()) ||
+      userCity.toLowerCase().includes(v.city.toLowerCase())
+    ).slice(0, 6);
+  }, [vendors, userCity]);
+
   const impressionsTrackedRef = useRef<Set<string>>(new Set());
   
   const handleSearch = () => {
     const params = new URLSearchParams();
     if (searchQuery) params.set("q", searchQuery);
     if (locationQuery) params.set("city", locationQuery);
+    if (selectedDate) params.set("date", format(selectedDate, "yyyy-MM-dd"));
     setLocation(`/search?${params.toString()}`);
   };
 
@@ -145,7 +194,7 @@ export default function Home() {
               Book appointments at the best salons, spas, and dermatology clinics near you. Verified reviews, real-time availability.
             </p>
             
-            <div className="bg-card/80 backdrop-blur-sm p-2 rounded-xl shadow-lg border border-border/50 max-w-md flex flex-col md:flex-row gap-2">
+            <div className="bg-card/80 backdrop-blur-sm p-2 rounded-xl shadow-lg border border-border/50 max-w-2xl flex flex-col md:flex-row gap-2">
               <div className="relative flex-1">
                 <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <Input 
@@ -168,6 +217,42 @@ export default function Home() {
                   data-testid="input-search"
                 />
               </div>
+              <div className="h-px md:h-auto md:w-px bg-border" />
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button 
+                    variant="ghost" 
+                    className="justify-start font-normal px-3 border-transparent hover:bg-transparent"
+                    data-testid="button-date-picker"
+                  >
+                    <CalendarDays className="w-4 h-4 mr-2 text-muted-foreground" />
+                    <span className={selectedDate ? "text-foreground" : "text-muted-foreground"}>
+                      {selectedDate ? format(selectedDate, "MMM d") : "Any Date"}
+                    </span>
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={selectedDate}
+                    onSelect={setSelectedDate}
+                    disabled={(date) => date < new Date(new Date().setHours(0,0,0,0))}
+                    initialFocus
+                  />
+                  {selectedDate && (
+                    <div className="p-2 border-t">
+                      <Button 
+                        variant="ghost" 
+                        size="sm" 
+                        className="w-full text-muted-foreground"
+                        onClick={() => setSelectedDate(undefined)}
+                      >
+                        Clear date
+                      </Button>
+                    </div>
+                  )}
+                </PopoverContent>
+              </Popover>
               <Button onClick={handleSearch} className="md:w-auto" data-testid="button-search">
                 Search
               </Button>
@@ -243,6 +328,44 @@ export default function Home() {
                 </Card>
               ))}
             </div>
+          </div>
+        </section>
+      )}
+
+      {/* Near You Section */}
+      {(nearbyVendors.length > 0 || locationLoading) && (
+        <section className="py-16 bg-gradient-to-b from-secondary/20 to-background">
+          <div className="container mx-auto px-4">
+            <div className="flex justify-between items-end mb-10">
+              <div>
+                <Badge className="mb-3 bg-emerald-500/10 text-emerald-600 border-emerald-500/20">
+                  <Navigation2 className="w-3 h-3 mr-1" /> Near You
+                </Badge>
+                <h2 className="font-serif text-3xl font-bold">Salons in {userCity || "Your Area"}</h2>
+                <p className="text-muted-foreground mt-2">Top-rated salons close to your location</p>
+              </div>
+              <Button 
+                variant="ghost" 
+                className="text-primary-foreground" 
+                onClick={() => setLocation(`/search?city=${encodeURIComponent(userCity || "")}`)} 
+                data-testid="button-view-all-nearby"
+              >
+                View all <ArrowRight className="w-4 h-4 ml-1" />
+              </Button>
+            </div>
+            
+            {locationLoading ? (
+              <div className="flex items-center justify-center py-12">
+                <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+                <span className="ml-3 text-muted-foreground">Detecting your location...</span>
+              </div>
+            ) : (
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {nearbyVendors.map((vendor) => (
+                  <SalonCard key={vendor.id} vendor={vendor} />
+                ))}
+              </div>
+            )}
           </div>
         </section>
       )}
