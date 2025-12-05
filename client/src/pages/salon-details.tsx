@@ -4,16 +4,23 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Star, MapPin, Clock, Check, Home, Store } from "lucide-react";
+import { Star, MapPin, Clock, Check, Home, Store, CreditCard } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { format, addDays } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { vendorApi, serviceApi, reviewApi, bookingApi, blockedSlotApi, type Service, type Vendor } from "@/lib/api";
+import { vendorApi, serviceApi, reviewApi, blockedSlotApi, paymentApi, type Service, type Vendor } from "@/lib/api";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
+import { useAuth } from "@/lib/AuthContext";
+
+declare global {
+  interface Window {
+    Razorpay: any;
+  }
+}
 
 export default function SalonDetails() {
   const { id } = useParams();
@@ -203,12 +210,15 @@ function generateTimeSlots(openingHour: string, closingHour: string): string[] {
 function ServiceItem({ service, vendor }: { service: Service; vendor: Vendor }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
   const [selectedLocation, setSelectedLocation] = useState<"home" | "instore">(
     service.serviceType === "home" ? "home" : "instore"
   );
+  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+  const [razorpayKeyId, setRazorpayKeyId] = useState<string | null>(null);
 
   const { data: blockedSlots = [] } = useQuery({
     queryKey: ["blocked-slots", vendor.id],
@@ -216,37 +226,107 @@ function ServiceItem({ service, vendor }: { service: Service; vendor: Vendor }) 
     enabled: open,
   });
 
-  const bookingMutation = useMutation({
-    mutationFn: (data: { vendorId: string; serviceId: string; date: string; time: string; price: number; serviceLocation: "home" | "instore" }) => 
-      bookingApi.create(data),
-    onSuccess: () => {
-      setOpen(false);
-      queryClient.invalidateQueries({ queryKey: ["bookings"] });
+  useEffect(() => {
+    paymentApi.getConfig()
+      .then((config) => setRazorpayKeyId(config.keyId))
+      .catch(() => setRazorpayKeyId(null));
+  }, []);
+
+  const handlePayment = async () => {
+    if (!selectedDate || !selectedTime) return;
+    if (!user) {
       toast({
-        title: "Booking Request Sent!",
-        description: `Your appointment for ${service.name} at ${vendor.salonName} is pending confirmation.`,
-      });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Booking Failed",
-        description: error.message || "Please log in to book an appointment",
+        title: "Login Required",
+        description: "Please log in to book an appointment",
         variant: "destructive",
       });
-    },
-  });
+      return;
+    }
 
-  const handleBook = () => {
-    if (!selectedDate || !selectedTime) return;
-    
-    bookingMutation.mutate({
-      vendorId: vendor.id,
-      serviceId: service.id,
-      date: format(selectedDate, "yyyy-MM-dd"),
-      time: selectedTime,
-      price: service.price,
-      serviceLocation: selectedLocation,
-    });
+    if (!razorpayKeyId) {
+      toast({
+        title: "Payment Not Available",
+        description: "Payment gateway is not configured. Please contact support.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsProcessingPayment(true);
+
+    try {
+      const order = await paymentApi.createOrder({
+        vendorId: vendor.id,
+        serviceId: service.id,
+        date: format(selectedDate, "yyyy-MM-dd"),
+        time: selectedTime,
+        price: service.price,
+        serviceLocation: selectedLocation,
+      });
+
+      const options = {
+        key: razorpayKeyId,
+        amount: order.amount,
+        currency: order.currency,
+        order_id: order.orderId,
+        name: "GlowScout",
+        description: `Booking: ${service.name} at ${vendor.salonName}`,
+        handler: async (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
+          try {
+            const verification = await paymentApi.verifyPayment({
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature,
+              bookingId: order.bookingId,
+            });
+
+            if (verification.success) {
+              setOpen(false);
+              queryClient.invalidateQueries({ queryKey: ["bookings"] });
+              toast({
+                title: "Payment Successful!",
+                description: `Your appointment for ${service.name} at ${vendor.salonName} has been confirmed.`,
+              });
+            }
+          } catch (error: any) {
+            toast({
+              title: "Payment Verification Failed",
+              description: error.message || "Please contact support",
+              variant: "destructive",
+            });
+          } finally {
+            setIsProcessingPayment(false);
+          }
+        },
+        prefill: {
+          name: user.name,
+          email: user.email,
+        },
+        theme: {
+          color: "#0F172A",
+        },
+        modal: {
+          ondismiss: () => {
+            setIsProcessingPayment(false);
+            toast({
+              title: "Payment Cancelled",
+              description: "You cancelled the payment. Your booking was not confirmed.",
+              variant: "destructive",
+            });
+          },
+        },
+      };
+
+      const razorpay = new window.Razorpay(options);
+      razorpay.open();
+    } catch (error: any) {
+      setIsProcessingPayment(false);
+      toast({
+        title: "Payment Failed",
+        description: error.message || "Failed to initiate payment. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
   const allTimeSlots = generateTimeSlots(vendor.openingHour || "08:00", vendor.closingHour || "23:00");
@@ -390,12 +470,18 @@ function ServiceItem({ service, vendor }: { service: Service; vendor: Vendor }) 
           </div>
           <DialogFooter>
             <Button 
-              onClick={handleBook} 
-              disabled={!selectedTime || bookingMutation.isPending} 
+              onClick={handlePayment} 
+              disabled={!selectedTime || isProcessingPayment} 
               className="w-full"
               data-testid="button-confirm-booking"
             >
-              {bookingMutation.isPending ? "Booking..." : "Confirm Booking"}
+              {isProcessingPayment ? (
+                "Processing..."
+              ) : (
+                <span className="flex items-center gap-2">
+                  <CreditCard className="w-4 h-4" /> Pay ₹{service.price}
+                </span>
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

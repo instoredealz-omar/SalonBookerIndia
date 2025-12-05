@@ -12,9 +12,12 @@ import {
   insertFeaturedSlotSchema,
   insertFeaturedOrderSchema,
   insertVendorPlanSchema,
-  insertBlockedSlotSchema
+  insertBlockedSlotSchema,
+  insertPaymentSchema
 } from "@shared/schema";
 import bcrypt from "bcrypt";
+import Razorpay from "razorpay";
+import crypto from "crypto";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -1272,6 +1275,166 @@ export async function registerRoutes(
 
       const isFavorite = await storage.isFavorite(req.session.userId, req.params.vendorId);
       res.json({ isFavorite });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ============ Payment Routes (Razorpay) ============
+
+  const razorpayKeyId = process.env.RAZORPAY_KEY_ID;
+  const razorpayKeySecret = process.env.RAZORPAY_KEY_SECRET;
+
+  let razorpay: Razorpay | null = null;
+  if (razorpayKeyId && razorpayKeySecret) {
+    razorpay = new Razorpay({
+      key_id: razorpayKeyId,
+      key_secret: razorpayKeySecret,
+    });
+  }
+
+  app.get("/api/payments/config", async (req, res) => {
+    if (!razorpayKeyId) {
+      return res.status(500).json({ error: "Razorpay is not configured" });
+    }
+    res.json({ keyId: razorpayKeyId });
+  });
+
+  app.post("/api/payments/create-order", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      if (!razorpay) {
+        return res.status(500).json({ error: "Razorpay is not configured. Please add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET." });
+      }
+
+      const { vendorId, serviceId, date, time, price, serviceLocation } = req.body;
+
+      if (!vendorId || !serviceId || !date || !time || !price) {
+        return res.status(400).json({ error: "Missing required booking details" });
+      }
+
+      const bookingData = insertBookingSchema.parse({
+        customerId: req.session.userId,
+        vendorId,
+        serviceId,
+        date,
+        time,
+        price,
+        serviceLocation: serviceLocation || "instore",
+        status: "pending",
+      });
+
+      const booking = await storage.createBooking(bookingData);
+
+      const options = {
+        amount: price,
+        currency: "INR",
+        receipt: `booking_${booking.id}`,
+        notes: {
+          bookingId: booking.id,
+          customerId: req.session.userId,
+        },
+      };
+
+      const order = await razorpay.orders.create(options);
+
+      const paymentData = insertPaymentSchema.parse({
+        bookingId: booking.id,
+        customerId: req.session.userId,
+        razorpayOrderId: order.id,
+        amount: price,
+        currency: "INR",
+        status: "pending",
+      });
+
+      await storage.createPayment(paymentData);
+
+      res.status(201).json({
+        orderId: order.id,
+        bookingId: booking.id,
+        amount: order.amount,
+        currency: order.currency,
+      });
+    } catch (error: any) {
+      res.status(400).json({ error: error.message || "Failed to create payment order" });
+    }
+  });
+
+  app.post("/api/payments/verify", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      if (!razorpayKeySecret) {
+        return res.status(500).json({ error: "Razorpay is not configured" });
+      }
+
+      const { razorpay_order_id, razorpay_payment_id, razorpay_signature, bookingId } = req.body;
+
+      if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature || !bookingId) {
+        return res.status(400).json({ error: "Missing payment verification details" });
+      }
+
+      const sign = razorpay_order_id + "|" + razorpay_payment_id;
+      const expectedSign = crypto
+        .createHmac("sha256", razorpayKeySecret)
+        .update(sign.toString())
+        .digest("hex");
+
+      if (razorpay_signature !== expectedSign) {
+        const payment = await storage.getPaymentByRazorpayOrderId(razorpay_order_id);
+        if (payment) {
+          await storage.updatePayment(payment.id, { status: "failed" });
+        }
+        await storage.updateBookingStatus(bookingId, "rejected");
+        return res.status(400).json({ error: "Invalid payment signature" });
+      }
+
+      const payment = await storage.getPaymentByRazorpayOrderId(razorpay_order_id);
+      if (payment) {
+        await storage.updatePayment(payment.id, {
+          razorpayPaymentId: razorpay_payment_id,
+          razorpaySignature: razorpay_signature,
+          status: "completed",
+        });
+      }
+
+      await storage.updateBookingStatus(bookingId, "confirmed");
+
+      res.json({
+        success: true,
+        message: "Payment verified successfully",
+        bookingId,
+        paymentId: razorpay_payment_id,
+      });
+    } catch (error: any) {
+      res.status(400).json({ error: error.message || "Payment verification failed" });
+    }
+  });
+
+  app.get("/api/payments/:bookingId", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const payment = await storage.getPaymentByBookingId(req.params.bookingId);
+      if (!payment) {
+        return res.status(404).json({ error: "Payment not found" });
+      }
+
+      if (payment.customerId !== req.session.userId) {
+        const user = await storage.getUser(req.session.userId);
+        if (user?.role !== "admin") {
+          return res.status(403).json({ error: "Not authorized to view this payment" });
+        }
+      }
+
+      res.json(payment);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

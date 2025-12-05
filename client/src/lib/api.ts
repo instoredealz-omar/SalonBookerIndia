@@ -660,3 +660,66 @@ export const favoritesApi = {
     return res.json() as Promise<{ isFavorite: boolean }>;
   },
 };
+
+// Payment API (Razorpay)
+export interface PaymentConfig {
+  keyId: string;
+}
+
+export interface PaymentOrder {
+  orderId: string;
+  bookingId: string;
+  amount: number;
+  currency: string;
+}
+
+export interface PaymentVerification {
+  success: boolean;
+  message: string;
+  bookingId: string;
+  paymentId: string;
+}
+
+export const paymentApi = {
+  async getConfig() {
+    const res = await fetch("/api/payments/config", {
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<PaymentConfig>;
+  },
+
+  async createOrder(data: {
+    vendorId: string;
+    serviceId: string;
+    date: string;
+    time: string;
+    price: number;
+    serviceLocation?: "home" | "instore";
+  }) {
+    const res = await fetch("/api/payments/create-order", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<PaymentOrder>;
+  },
+
+  async verifyPayment(data: {
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+    bookingId: string;
+  }) {
+    const res = await fetch("/api/payments/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<PaymentVerification>;
+  },
+};

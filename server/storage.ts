@@ -1,5 +1,5 @@
 import { 
-  users, vendors, services, bookings, reviews, banners, promotions, featuredSlots, featuredOrders, vendorPlans, vendorMetrics, blockedSlots, favorites,
+  users, vendors, services, bookings, reviews, banners, promotions, featuredSlots, featuredOrders, vendorPlans, vendorMetrics, blockedSlots, favorites, payments,
   type User, type InsertUser,
   type Vendor, type InsertVendor,
   type Service, type InsertService,
@@ -12,7 +12,8 @@ import {
   type VendorPlan, type InsertVendorPlan,
   type VendorMetrics, type InsertVendorMetrics,
   type BlockedSlot, type InsertBlockedSlot,
-  type Favorite, type InsertFavorite
+  type Favorite, type InsertFavorite,
+  type Payment, type InsertPayment
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, gte, lte, or } from "drizzle-orm";
@@ -148,6 +149,13 @@ export interface IStorage {
   getTodaysBookingCount(): Promise<number>;
   getNewVendors(limit?: number): Promise<Vendor[]>;
   getVendorCategoryAndTopServices(vendorId: string): Promise<{ category: string | null; topServices: { name: string; price: number }[] }>;
+  
+  // Payments
+  getPayment(id: string): Promise<Payment | undefined>;
+  getPaymentByBookingId(bookingId: string): Promise<Payment | undefined>;
+  getPaymentByRazorpayOrderId(razorpayOrderId: string): Promise<Payment | undefined>;
+  createPayment(payment: InsertPayment): Promise<Payment>;
+  updatePayment(id: string, payment: Partial<InsertPayment>): Promise<Payment | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -812,6 +820,32 @@ export class DatabaseStorage implements IStorage {
       .map(s => ({ name: s.name, price: s.price }));
     
     return { category: primaryCategory, topServices };
+  }
+
+  // Payments
+  async getPayment(id: string): Promise<Payment | undefined> {
+    const [payment] = await db.select().from(payments).where(eq(payments.id, id));
+    return payment || undefined;
+  }
+
+  async getPaymentByBookingId(bookingId: string): Promise<Payment | undefined> {
+    const [payment] = await db.select().from(payments).where(eq(payments.bookingId, bookingId));
+    return payment || undefined;
+  }
+
+  async getPaymentByRazorpayOrderId(razorpayOrderId: string): Promise<Payment | undefined> {
+    const [payment] = await db.select().from(payments).where(eq(payments.razorpayOrderId, razorpayOrderId));
+    return payment || undefined;
+  }
+
+  async createPayment(payment: InsertPayment): Promise<Payment> {
+    const [newPayment] = await db.insert(payments).values(payment).returning();
+    return newPayment;
+  }
+
+  async updatePayment(id: string, payment: Partial<InsertPayment>): Promise<Payment | undefined> {
+    const [updated] = await db.update(payments).set(payment).where(eq(payments.id, id)).returning();
+    return updated || undefined;
   }
 }
 
