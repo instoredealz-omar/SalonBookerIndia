@@ -7,9 +7,10 @@ import { Button } from "@/components/ui/button";
 
 interface SalonCardProps {
   vendor: Vendor;
+  isNew?: boolean;
 }
 
-export function SalonCard({ vendor }: SalonCardProps) {
+export function SalonCard({ vendor, isNew }: SalonCardProps) {
   const defaultImage = "https://images.unsplash.com/photo-1560066984-138dadb4c035?w=800";
   
   return (
@@ -20,6 +21,11 @@ export function SalonCard({ vendor }: SalonCardProps) {
           alt={vendor.salonName} 
           className="object-cover w-full h-full transition-transform duration-500 group-hover:scale-105"
         />
+        {isNew && (
+          <Badge className="absolute top-3 left-3 bg-blue-500 text-white border-none">
+            New
+          </Badge>
+        )}
         {vendor.isFeatured && (
           <Badge className="absolute top-3 right-3 bg-primary text-primary-foreground border-none">
             Featured

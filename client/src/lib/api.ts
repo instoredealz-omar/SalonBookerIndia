@@ -600,3 +600,60 @@ export const blockedSlotApi = {
     if (!res.ok) throw new Error(await res.text());
   },
 };
+
+export const statsApi = {
+  async getBookingsToday() {
+    const res = await fetch("/api/stats/bookings-today");
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<{ count: number }>;
+  },
+  
+  async getNewVendors(limit?: number) {
+    const url = limit ? `/api/vendors/new?limit=${limit}` : "/api/vendors/new";
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<Vendor[]>;
+  },
+};
+
+export interface Favorite {
+  id: string;
+  userId: string;
+  vendorId: string;
+  vendor?: Vendor;
+}
+
+export const favoritesApi = {
+  async getAll() {
+    const res = await fetch("/api/favorites", {
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<Favorite[]>;
+  },
+  
+  async add(vendorId: string) {
+    const res = await fetch(`/api/favorites/${vendorId}`, {
+      method: "POST",
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<Favorite>;
+  },
+  
+  async remove(vendorId: string) {
+    const res = await fetch(`/api/favorites/${vendorId}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error(await res.text());
+  },
+  
+  async check(vendorId: string) {
+    const res = await fetch(`/api/favorites/${vendorId}/check`, {
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json() as Promise<{ isFavorite: boolean }>;
+  },
+};

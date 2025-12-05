@@ -1109,5 +1109,100 @@ export async function registerRoutes(
     }
   });
 
+  // ============ Public Stats Routes ============
+
+  app.get("/api/stats/bookings-today", async (req, res) => {
+    try {
+      const count = await storage.getTodaysBookingCount();
+      res.json({ count });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/vendors/new", async (req, res) => {
+    try {
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 6;
+      const newVendors = await storage.getNewVendors(limit);
+      
+      const vendorsWithRatings = await Promise.all(
+        newVendors.map(async (vendor) => {
+          const stats = await storage.getVendorRatingStats(vendor.id);
+          return { ...vendor, ...stats };
+        })
+      );
+      
+      res.json(vendorsWithRatings);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ============ Favorites Routes ============
+
+  app.get("/api/favorites", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const favorites = await storage.getFavoritesByUserId(req.session.userId);
+      
+      const favoritesWithVendors = await Promise.all(
+        favorites.map(async (fav) => {
+          const vendor = await storage.getVendor(fav.vendorId);
+          if (vendor) {
+            const stats = await storage.getVendorRatingStats(vendor.id);
+            return { ...fav, vendor: { ...vendor, ...stats } };
+          }
+          return fav;
+        })
+      );
+      
+      res.json(favoritesWithVendors);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/favorites/:vendorId", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const favorite = await storage.addFavorite(req.session.userId, req.params.vendorId);
+      res.status(201).json(favorite);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  app.delete("/api/favorites/:vendorId", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      await storage.removeFavorite(req.session.userId, req.params.vendorId);
+      res.status(204).send();
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/favorites/:vendorId/check", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.json({ isFavorite: false });
+      }
+
+      const isFavorite = await storage.isFavorite(req.session.userId, req.params.vendorId);
+      res.json({ isFavorite });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   return httpServer;
 }

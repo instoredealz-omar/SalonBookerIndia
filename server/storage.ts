@@ -1,5 +1,5 @@
 import { 
-  users, vendors, services, bookings, reviews, banners, promotions, featuredSlots, featuredOrders, vendorPlans, vendorMetrics, blockedSlots,
+  users, vendors, services, bookings, reviews, banners, promotions, featuredSlots, featuredOrders, vendorPlans, vendorMetrics, blockedSlots, favorites,
   type User, type InsertUser,
   type Vendor, type InsertVendor,
   type Service, type InsertService,
@@ -11,7 +11,8 @@ import {
   type FeaturedOrder, type InsertFeaturedOrder,
   type VendorPlan, type InsertVendorPlan,
   type VendorMetrics, type InsertVendorMetrics,
-  type BlockedSlot, type InsertBlockedSlot
+  type BlockedSlot, type InsertBlockedSlot,
+  type Favorite, type InsertFavorite
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, gte, lte, or } from "drizzle-orm";
@@ -135,6 +136,16 @@ export interface IStorage {
   getBlockedSlotsForDate(vendorId: string, date: string): Promise<BlockedSlot[]>;
   createBlockedSlot(slot: InsertBlockedSlot): Promise<BlockedSlot>;
   deleteBlockedSlot(id: string): Promise<void>;
+  
+  // Favorites
+  getFavoritesByUserId(userId: string): Promise<Favorite[]>;
+  addFavorite(userId: string, vendorId: string): Promise<Favorite>;
+  removeFavorite(userId: string, vendorId: string): Promise<void>;
+  isFavorite(userId: string, vendorId: string): Promise<boolean>;
+  
+  // Stats
+  getTodaysBookingCount(): Promise<number>;
+  getNewVendors(limit?: number): Promise<Vendor[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -730,6 +741,48 @@ export class DatabaseStorage implements IStorage {
 
   async deleteBlockedSlot(id: string): Promise<void> {
     await db.delete(blockedSlots).where(eq(blockedSlots.id, id));
+  }
+
+  // Favorites
+  async getFavoritesByUserId(userId: string): Promise<Favorite[]> {
+    return await db.select().from(favorites).where(eq(favorites.userId, userId)).orderBy(desc(favorites.createdAt));
+  }
+
+  async addFavorite(userId: string, vendorId: string): Promise<Favorite> {
+    const existing = await db.select().from(favorites).where(
+      and(eq(favorites.userId, userId), eq(favorites.vendorId, vendorId))
+    );
+    if (existing.length > 0) {
+      return existing[0];
+    }
+    const [newFavorite] = await db.insert(favorites).values({ userId, vendorId }).returning();
+    return newFavorite;
+  }
+
+  async removeFavorite(userId: string, vendorId: string): Promise<void> {
+    await db.delete(favorites).where(
+      and(eq(favorites.userId, userId), eq(favorites.vendorId, vendorId))
+    );
+  }
+
+  async isFavorite(userId: string, vendorId: string): Promise<boolean> {
+    const result = await db.select().from(favorites).where(
+      and(eq(favorites.userId, userId), eq(favorites.vendorId, vendorId))
+    );
+    return result.length > 0;
+  }
+
+  // Stats
+  async getTodaysBookingCount(): Promise<number> {
+    const today = new Date().toISOString().split('T')[0];
+    const result = await db.select({ count: sql<number>`count(*)` })
+      .from(bookings)
+      .where(eq(bookings.date, today));
+    return Number(result[0]?.count || 0);
+  }
+
+  async getNewVendors(limit: number = 6): Promise<Vendor[]> {
+    return await db.select().from(vendors).orderBy(desc(vendors.createdAt)).limit(limit);
   }
 }
 

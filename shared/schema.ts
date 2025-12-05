@@ -162,6 +162,13 @@ export const blockedSlots = pgTable("blocked_slots", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export const favorites = pgTable("favorites", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  vendorId: varchar("vendor_id").notNull().references(() => vendors.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 // Insert Schemas
 export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
@@ -227,6 +234,11 @@ export const insertBlockedSlotSchema = createInsertSchema(blockedSlots).omit({
   createdAt: true,
 });
 
+export const insertFavoriteSchema = createInsertSchema(favorites).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
@@ -263,3 +275,6 @@ export type VendorMetrics = typeof vendorMetrics.$inferSelect;
 
 export type InsertBlockedSlot = z.infer<typeof insertBlockedSlotSchema>;
 export type BlockedSlot = typeof blockedSlots.$inferSelect;
+
+export type InsertFavorite = z.infer<typeof insertFavoriteSchema>;
+export type Favorite = typeof favorites.$inferSelect;
