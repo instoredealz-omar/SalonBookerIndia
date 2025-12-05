@@ -143,6 +143,24 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/vendors/new", async (req, res) => {
+    try {
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 6;
+      const newVendors = await storage.getNewVendors(limit);
+      
+      const vendorsWithRatings = await Promise.all(
+        newVendors.map(async (vendor) => {
+          const stats = await storage.getVendorRatingStats(vendor.id);
+          return { ...vendor, ...stats };
+        })
+      );
+      
+      res.json(vendorsWithRatings);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   app.get("/api/vendors/:id", async (req, res) => {
     try {
       const vendor = await storage.getVendor(req.params.id);
@@ -1115,24 +1133,6 @@ export async function registerRoutes(
     try {
       const count = await storage.getTodaysBookingCount();
       res.json({ count });
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
-    }
-  });
-
-  app.get("/api/vendors/new", async (req, res) => {
-    try {
-      const limit = req.query.limit ? parseInt(req.query.limit as string) : 6;
-      const newVendors = await storage.getNewVendors(limit);
-      
-      const vendorsWithRatings = await Promise.all(
-        newVendors.map(async (vendor) => {
-          const stats = await storage.getVendorRatingStats(vendor.id);
-          return { ...vendor, ...stats };
-        })
-      );
-      
-      res.json(vendorsWithRatings);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
