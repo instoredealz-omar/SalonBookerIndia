@@ -88,13 +88,13 @@ export default function VendorDashboard() {
   });
 
   const { data: bookings = [], isLoading: bookingsLoading } = useQuery({
-    queryKey: ["bookings", "vendor"],
-    queryFn: () => bookingApi.getAll(),
+    queryKey: ["bookings", "vendor", vendor?.id],
+    queryFn: () => vendor ? bookingApi.getByVendorId(vendor.id) : Promise.resolve([]),
     enabled: !!vendor?.id,
   });
 
   const { data: blockedSlots = [] } = useQuery({
-    queryKey: ["blocked-slots", "vendor"],
+    queryKey: ["blocked-slots", "vendor", vendor?.id],
     queryFn: () => blockedSlotApi.getAll(),
     enabled: !!vendor?.id,
   });
@@ -103,7 +103,7 @@ export default function VendorDashboard() {
     mutationFn: (data: { date: string; time: string; reason?: string; isRecurring?: boolean; recurringDay?: number }) =>
       blockedSlotApi.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["blocked-slots", "vendor"] });
+      queryClient.invalidateQueries({ queryKey: ["blocked-slots", "vendor", vendor?.id] });
       setBlockTimeOpen(false);
       setBlockSlotForm({ date: "", time: "", reason: "", isRecurring: false, recurringDay: 0 });
       toast({ title: "Time Blocked", description: "The time slot has been blocked successfully." });
@@ -116,7 +116,7 @@ export default function VendorDashboard() {
   const deleteBlockedSlotMutation = useMutation({
     mutationFn: (id: string) => blockedSlotApi.delete(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["blocked-slots", "vendor"] });
+      queryClient.invalidateQueries({ queryKey: ["blocked-slots", "vendor", vendor?.id] });
       toast({ title: "Block Removed", description: "The blocked time slot has been removed." });
     },
     onError: (error: any) => {
@@ -128,14 +128,14 @@ export default function VendorDashboard() {
     mutationFn: ({ id, status }: { id: string; status: "confirmed" | "rejected" }) => 
       bookingApi.updateStatus(id, status),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["bookings", "vendor"] });
+      queryClient.invalidateQueries({ queryKey: ["bookings", "vendor", vendor?.id] });
       toast({
         title: "Booking Updated",
         description: "The booking status has been updated successfully.",
       });
     },
     onError: (error: any) => {
-      queryClient.invalidateQueries({ queryKey: ["bookings", "vendor"] });
+      queryClient.invalidateQueries({ queryKey: ["bookings", "vendor", vendor?.id] });
       toast({
         title: "Error",
         description: error.message || "Failed to update booking status. Please try again.",
@@ -374,6 +374,7 @@ export default function VendorDashboard() {
           </div>
           <div className="flex items-center gap-4">
             <Link href="/vendor" className="text-sm font-medium text-foreground">Dashboard</Link>
+            <Link href="/vendor/calendar" className="text-sm font-medium text-muted-foreground hover:text-foreground">Calendar</Link>
             <Link href="/vendor/services" className="text-sm font-medium text-muted-foreground hover:text-foreground">Services</Link>
             <Link href="/vendor/promotions" className="text-sm font-medium text-muted-foreground hover:text-foreground">Promotions</Link>
             <Link href="/vendor/insights" className="text-sm font-medium text-muted-foreground hover:text-foreground">Insights</Link>

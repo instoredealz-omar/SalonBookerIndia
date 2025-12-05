@@ -134,6 +134,7 @@ export interface IStorage {
   // Blocked Slots
   getBlockedSlotsByVendorId(vendorId: string): Promise<BlockedSlot[]>;
   getBlockedSlotsForDate(vendorId: string, date: string): Promise<BlockedSlot[]>;
+  getBlockedSlot(id: string): Promise<BlockedSlot | undefined>;
   createBlockedSlot(slot: InsertBlockedSlot): Promise<BlockedSlot>;
   deleteBlockedSlot(id: string): Promise<void>;
   
@@ -733,6 +734,11 @@ export class DatabaseStorage implements IStorage {
       }
       return false;
     });
+  }
+
+  async getBlockedSlot(id: string): Promise<BlockedSlot | undefined> {
+    const [slot] = await db.select().from(blockedSlots).where(eq(blockedSlots.id, id));
+    return slot || undefined;
   }
 
   async createBlockedSlot(slot: InsertBlockedSlot): Promise<BlockedSlot> {

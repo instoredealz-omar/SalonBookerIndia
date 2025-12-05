@@ -111,6 +111,7 @@ export default function VendorInsightsPage() {
           </div>
           <div className="flex items-center gap-4">
             <Link href="/vendor" className="text-sm font-medium text-muted-foreground hover:text-foreground">Dashboard</Link>
+            <Link href="/vendor/calendar" className="text-sm font-medium text-muted-foreground hover:text-foreground">Calendar</Link>
             <Link href="/vendor/services" className="text-sm font-medium text-muted-foreground hover:text-foreground">Services</Link>
             <Link href="/vendor/promotions" className="text-sm font-medium text-muted-foreground hover:text-foreground">Promotions</Link>
             <Link href="/vendor/insights" className="text-sm font-medium text-foreground">Insights</Link>

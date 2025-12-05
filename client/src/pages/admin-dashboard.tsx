@@ -4,13 +4,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Search, MoreHorizontal, Check, X, Shield, Users, Store, IndianRupee, TrendingUp, TrendingDown, Calendar, BarChart3, PieChart, Activity, ArrowUpRight, ArrowDownRight, Star } from "lucide-react";
+import { Search, MoreHorizontal, Check, X, Shield, Users, Store, IndianRupee, TrendingUp, TrendingDown, Calendar, BarChart3, PieChart, Activity, ArrowUpRight, ArrowDownRight, Star, Sparkles, Crown, Bell } from "lucide-react";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { BannerManagement } from "@/components/admin/BannerManagement";
 import { useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { adminApi, vendorApi, type VendorCommissionStats, type Vendor, type AdminAnalytics } from "@/lib/api";
+import { adminApi, vendorApi, featuredPlacementApi, type VendorCommissionStats, type Vendor, type AdminAnalytics, type FeaturedPlacement } from "@/lib/api";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart as RechartsPieChart, Pie, Cell, BarChart, Bar, Legend, LineChart, Line } from "recharts";
 import { useAuth } from "@/lib/AuthContext";
 
@@ -58,6 +58,11 @@ export default function AdminDashboard() {
   const { data: vendors = [] } = useQuery({
     queryKey: ["vendors"],
     queryFn: () => vendorApi.getAll(),
+  });
+
+  const { data: featuredPlacements = [] } = useQuery({
+    queryKey: ["featured-placements"],
+    queryFn: () => featuredPlacementApi.getActive(),
   });
 
   const handleLogout = async () => {
@@ -259,6 +264,9 @@ export default function AdminDashboard() {
               </TabsTrigger>
               <TabsTrigger value="vendors" className="rounded-lg data-[state=active]:bg-gradient-to-r data-[state=active]:from-indigo-500 data-[state=active]:to-purple-500 data-[state=active]:text-white data-[state=active]:shadow-lg" data-testid="tab-vendors">
                 <Store className="w-4 h-4 mr-2" /> Vendors
+              </TabsTrigger>
+              <TabsTrigger value="featured" className="rounded-lg data-[state=active]:bg-gradient-to-r data-[state=active]:from-indigo-500 data-[state=active]:to-purple-500 data-[state=active]:text-white data-[state=active]:shadow-lg" data-testid="tab-featured">
+                <Sparkles className="w-4 h-4 mr-2" /> Featured
               </TabsTrigger>
               <TabsTrigger value="commissions" className="rounded-lg data-[state=active]:bg-gradient-to-r data-[state=active]:from-indigo-500 data-[state=active]:to-purple-500 data-[state=active]:text-white data-[state=active]:shadow-lg" data-testid="tab-commissions">
                 <IndianRupee className="w-4 h-4 mr-2" /> Commissions
@@ -544,6 +552,113 @@ export default function AdminDashboard() {
                       <TableRow>
                         <TableCell colSpan={5} className="text-center text-muted-foreground py-12">
                           No vendors found
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="featured" className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+              <Card className="bg-gradient-to-br from-amber-500 to-orange-500 text-white border-0 shadow-xl">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-amber-100">Active Featured</p>
+                      <p className="text-2xl font-bold">{featuredPlacements.filter(p => p.status === "active").length}</p>
+                    </div>
+                    <Sparkles className="w-8 h-8 text-amber-200" />
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-gradient-to-br from-blue-500 to-indigo-500 text-white border-0 shadow-xl">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-blue-100">Scheduled</p>
+                      <p className="text-2xl font-bold">{featuredPlacements.filter(p => p.status === "scheduled").length}</p>
+                    </div>
+                    <Calendar className="w-8 h-8 text-blue-200" />
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-gradient-to-br from-emerald-500 to-teal-500 text-white border-0 shadow-xl">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-emerald-100">Featured Revenue</p>
+                      <p className="text-2xl font-bold">{formatCurrency(featuredPlacements.reduce((sum, p) => sum + (p.price || 0), 0))}</p>
+                    </div>
+                    <IndianRupee className="w-8 h-8 text-emerald-200" />
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <Card className="bg-white border-0 shadow-lg">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-slate-800">
+                  <Sparkles className="h-5 w-5 text-amber-500" />
+                  Featured Placements
+                </CardTitle>
+                <CardDescription>Vendors with active featured slots for premium visibility</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead className="font-semibold">Vendor</TableHead>
+                      <TableHead className="font-semibold">Slot Type</TableHead>
+                      <TableHead className="font-semibold">Period</TableHead>
+                      <TableHead className="font-semibold">Status</TableHead>
+                      <TableHead className="text-right font-semibold">Price</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {featuredPlacements.length > 0 ? (
+                      featuredPlacements.map((placement) => (
+                        <TableRow key={placement.id} data-testid={`row-featured-${placement.id}`} className="hover:bg-amber-50/50">
+                          <TableCell className="font-medium">
+                            <div className="flex items-center gap-2">
+                              <div className="w-8 h-8 bg-gradient-to-br from-amber-400 to-orange-400 rounded-lg flex items-center justify-center">
+                                <Store className="w-4 h-4 text-white" />
+                              </div>
+                              {placement.vendor?.salonName || "Unknown Vendor"}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="bg-indigo-50 text-indigo-700 border-indigo-200">
+                              {placement.slotType.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase())}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-sm text-muted-foreground">
+                            {new Date(placement.startDate).toLocaleDateString()} - {new Date(placement.endDate).toLocaleDateString()}
+                          </TableCell>
+                          <TableCell>
+                            <Badge className={
+                              placement.status === "active" ? "bg-emerald-100 text-emerald-700 border-0" :
+                              placement.status === "scheduled" ? "bg-blue-100 text-blue-700 border-0" :
+                              "bg-slate-100 text-slate-600 border-0"
+                            }>
+                              {placement.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right font-bold text-emerald-600">
+                            {formatCurrency(placement.price || 0)}
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    ) : (
+                      <TableRow>
+                        <TableCell colSpan={5} className="text-center text-muted-foreground py-12">
+                          <div className="flex flex-col items-center gap-2">
+                            <Sparkles className="w-8 h-8 text-slate-300" />
+                            <p>No featured placements active</p>
+                            <p className="text-sm">Vendors can purchase featured slots to increase visibility</p>
+                          </div>
                         </TableCell>
                       </TableRow>
                     )}

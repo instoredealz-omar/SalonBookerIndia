@@ -276,6 +276,52 @@ export async function registerRoutes(
 
   // ============ Booking Routes ============
   
+  // Vendor-scoped bookings endpoint
+  app.get("/api/vendors/:vendorId/bookings", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const user = await storage.getUser(req.session.userId);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Only vendors can access their own bookings through this endpoint
+      if (user.role === "vendor") {
+        const vendor = await storage.getVendorByUserId(user.id);
+        if (!vendor || vendor.id !== req.params.vendorId) {
+          return res.status(403).json({ error: "Not authorized to access these bookings" });
+        }
+      } else if (user.role !== "admin") {
+        return res.status(403).json({ error: "Not authorized to access these bookings" });
+      }
+
+      const bookings = await storage.getBookingsByVendorId(req.params.vendorId);
+
+      // Enrich bookings with service, vendor, and customer details
+      const enrichedBookings = await Promise.all(
+        bookings.map(async (booking) => {
+          const service = await storage.getService(booking.serviceId);
+          const vendorInfo = await storage.getVendor(booking.vendorId);
+          const customer = await storage.getUser(booking.customerId);
+          
+          return {
+            ...booking,
+            serviceName: service?.name,
+            vendorName: vendorInfo?.salonName,
+            customerName: customer?.name,
+          };
+        })
+      );
+
+      res.json(enrichedBookings);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   app.get("/api/bookings", async (req, res) => {
     try {
       if (!req.session.userId) {
@@ -1051,6 +1097,16 @@ export async function registerRoutes(
 
   app.get("/api/vendors/:vendorId/blocked-slots", async (req, res) => {
     try {
+      if (req.session.userId) {
+        const user = await storage.getUser(req.session.userId);
+        if (user?.role === "vendor") {
+          const vendor = await storage.getVendorByUserId(user.id);
+          if (vendor && vendor.id !== req.params.vendorId) {
+            return res.status(403).json({ error: "Not authorized to access other vendors' blocked slots" });
+          }
+        }
+      }
+
       const { date } = req.query;
       if (date && typeof date === "string") {
         const blockedSlots = await storage.getBlockedSlotsForDate(req.params.vendorId, date);
@@ -1101,6 +1157,20 @@ export async function registerRoutes(
       const user = await storage.getUser(req.session.userId);
       if (user?.role !== "vendor") {
         return res.status(403).json({ error: "Vendor access required" });
+      }
+
+      const vendor = await storage.getVendorByUserId(user.id);
+      if (!vendor) {
+        return res.status(404).json({ error: "Vendor profile not found" });
+      }
+
+      const blockedSlot = await storage.getBlockedSlot(req.params.id);
+      if (!blockedSlot) {
+        return res.status(404).json({ error: "Blocked slot not found" });
+      }
+
+      if (blockedSlot.vendorId !== vendor.id) {
+        return res.status(403).json({ error: "Not authorized to delete this blocked slot" });
       }
 
       await storage.deleteBlockedSlot(req.params.id);
