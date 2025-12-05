@@ -47,6 +47,7 @@ export const services = pgTable("services", {
   duration: integer("duration").notNull(), // minutes
   category: text("category").notNull(),
   serviceType: serviceTypeEnum("service_type").notNull().default("instore"),
+  discount: integer("discount"), // optional discount percentage (0-100)
   image: text("image"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });

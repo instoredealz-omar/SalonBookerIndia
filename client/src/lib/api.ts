@@ -35,6 +35,7 @@ export interface Service {
   duration: number;
   category: string;
   serviceType: "home" | "instore" | "both";
+  discount: number | null;
   image: string | null;
 }
 

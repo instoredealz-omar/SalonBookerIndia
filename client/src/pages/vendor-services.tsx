@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Pencil, Trash2, Clock } from "lucide-react";
+import { Plus, Pencil, Trash2, Clock, Percent } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -40,6 +40,7 @@ export default function VendorServices() {
     duration: "",
     category: "",
     serviceType: "instore" as "home" | "instore" | "both",
+    discount: "",
   });
 
   const { data: vendor, isLoading: vendorLoading } = useQuery({
@@ -95,7 +96,7 @@ export default function VendorServices() {
   });
 
   const resetForm = () => {
-    setFormData({ name: "", description: "", price: "", duration: "", category: "", serviceType: "instore" });
+    setFormData({ name: "", description: "", price: "", duration: "", category: "", serviceType: "instore", discount: "" });
   };
 
   const handleOpenEdit = (service: Service) => {
@@ -107,6 +108,7 @@ export default function VendorServices() {
       duration: service.duration.toString(),
       category: service.category,
       serviceType: service.serviceType || "instore",
+      discount: service.discount?.toString() || "",
     });
     setOpen(true);
   };
@@ -122,6 +124,7 @@ export default function VendorServices() {
       duration: parseInt(formData.duration),
       category: formData.category,
       serviceType: formData.serviceType,
+      discount: formData.discount ? parseInt(formData.discount) : null,
     };
 
     if (editService) {
@@ -283,6 +286,26 @@ export default function VendorServices() {
                   />
                 </div>
                 <div className="grid grid-cols-4 items-center gap-4">
+                  <Label htmlFor="discount" className="text-right">Discount %</Label>
+                  <div className="col-span-3 flex items-center gap-2">
+                    <Input 
+                      id="discount" 
+                      type="number" 
+                      placeholder="0"
+                      min="0"
+                      max="100"
+                      className="flex-1"
+                      value={formData.discount}
+                      onChange={(e) => {
+                        const value = Math.min(100, Math.max(0, parseInt(e.target.value) || 0));
+                        setFormData({ ...formData, discount: value ? value.toString() : "" });
+                      }}
+                      data-testid="input-discount"
+                    />
+                    <span className="text-sm text-muted-foreground whitespace-nowrap">(optional)</span>
+                  </div>
+                </div>
+                <div className="grid grid-cols-4 items-center gap-4">
                   <Label htmlFor="duration" className="text-right">Duration</Label>
                   <div className="col-span-3 flex items-center gap-2">
                     <Input 
@@ -357,6 +380,7 @@ export default function VendorServices() {
                     <TableHead>Location</TableHead>
                     <TableHead>Duration</TableHead>
                     <TableHead>Price</TableHead>
+                    <TableHead>Discount</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -388,7 +412,28 @@ export default function VendorServices() {
                           <Clock className="w-3 h-3 mr-1" /> {service.duration} min
                         </div>
                       </TableCell>
-                      <TableCell className="font-bold">₹{service.price}</TableCell>
+                      <TableCell className="font-bold">
+                        <div className="flex flex-col">
+                          {service.discount && service.discount > 0 ? (
+                            <>
+                              <span className="line-through text-muted-foreground text-sm">₹{service.price}</span>
+                              <span className="text-green-600 dark:text-green-400">₹{Math.round(service.price * (1 - service.discount / 100))}</span>
+                            </>
+                          ) : (
+                            <span>₹{service.price}</span>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        {service.discount && service.discount > 0 ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-1 bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 rounded-full text-xs font-medium">
+                            <Percent className="w-3 h-3" />
+                            {service.discount}% off
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground text-sm">-</span>
+                        )}
+                      </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
                           <Button 
