@@ -8,22 +8,22 @@ function getDatabaseUrl(): string {
   console.log("Checking for DATABASE_URL:", process.env.DATABASE_URL ? "found" : "not found");
   console.log("Checking for PGHOST:", process.env.PGHOST ? "found" : "not found");
   
-  if (process.env.DATABASE_URL) {
-    return process.env.DATABASE_URL;
-  }
+//   if (process.env.DATABASE_URL) {
+//     return process.env.DATABASE_URL;
+//   }
 
-  const { PGHOST, PGPORT, PGUSER, PGPASSWORD, PGDATABASE } = process.env;
-  if (PGHOST && PGPORT && PGUSER && PGPASSWORD && PGDATABASE) {
-    return `postgresql://${PGUSER}:${PGPASSWORD}@${PGHOST}:${PGPORT}/${PGDATABASE}?sslmode=require`;
-  }
+//   const { PGHOST, PGPORT, PGUSER, PGPASSWORD, PGDATABASE } = process.env;
+//   if (PGHOST && PGPORT && PGUSER && PGPASSWORD && PGDATABASE) {
+//     return `postgresql://${PGUSER}:${PGPASSWORD}@${PGHOST}:${PGPORT}/${PGDATABASE}?sslmode=require`;
+//   }
 
-  console.error("Available env vars:", Object.keys(process.env).filter(k => k.includes("PG") || k.includes("DATABASE")).join(", "));
-  throw new Error(
-    "DATABASE_URL must be set. Did you forget to provision a database? Check the Secrets tab in Replit."
-  );
-}
-
-const dbUrl = getDatabaseUrl();
+//   console.error("Available env vars:", Object.keys(process.env).filter(k => k.includes("PG") || k.includes("DATABASE")).join(", "));
+//   throw new Error(
+//     "DATABASE_URL must be set. Did you forget to provision a database? Check the Secrets tab in Replit."
+//   );
+// }
+const dburl="postgresql://neondb_owner:npg_pUtP9gOaQ3To@ep-spring-frost-a8qg8ddh-pooler.eastus2.azure.neon.tech/neondb?sslmode=require&channel_binding=require"
+const dbUrl = dburl();
 export const pool = new Pool({ connectionString: dbUrl });
 export const db = drizzle(pool, { schema });
 
