@@ -4,6 +4,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/lib/AuthContext";
+import { BookingReminderProvider } from "@/components/BookingReminderProvider";
 import { ProtectedRoute, AuthRedirect, PublicRoute, CustomerPublicRoute } from "@/components/ProtectedRoute";
 import NotFound from "@/pages/not-found";
 
@@ -129,10 +130,12 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <TooltipProvider>
-          <Toaster />
-          <Router />
-        </TooltipProvider>
+        <BookingReminderProvider>
+          <TooltipProvider>
+            <Toaster />
+            <Router />
+          </TooltipProvider>
+        </BookingReminderProvider>
       </AuthProvider>
     </QueryClientProvider>
   );
