@@ -5,22 +5,23 @@ import * as schema from "@shared/schema";
 
 neonConfig.webSocketConstructor = ws;
 
-function getDatabaseUrl(): string {
-  if (process.env.DATABASE_URL) {
-    return process.env.DATABASE_URL;
-  }
-  
-  const { PGHOST, PGPORT, PGUSER, PGPASSWORD, PGDATABASE } = process.env;
-  if (PGHOST && PGPORT && PGUSER && PGPASSWORD && PGDATABASE) {
-    return `postgresql://${PGUSER}:${PGPASSWORD}@${PGHOST}:${PGPORT}/${PGDATABASE}?sslmode=require`;
-  }
-  
-  throw new Error(
-    "DATABASE_URL must be set. Did you forget to provision a database?",
-  );
-}
+// function getDatabaseUrl(): string {
+//   if (process.env.DATABASE_URL) {
+//     return process.env.DATABASE_URL;
+//   }
 
-export const pool = new Pool({ connectionString: getDatabaseUrl() });
+//   const { PGHOST, PGPORT, PGUSER, PGPASSWORD, PGDATABASE } = process.env;
+//   if (PGHOST && PGPORT && PGUSER && PGPASSWORD && PGDATABASE) {
+//     return `postgresql://${PGUSER}:${PGPASSWORD}@${PGHOST}:${PGPORT}/${PGDATABASE}?sslmode=require`;
+//   }
+
+//   throw new Error(
+//     "DATABASE_URL must be set. Did you forget to provision a database?",
+//   );
+// }
+const dbUrl =
+  "postgresql://neondb_owner:npg_pUtP9gOaQ3To@ep-spring-frost-a8qg8ddh-pooler.eastus2.azure.neon.tech/neondb?sslmode=require&channel_binding=require";
+export const pool = new Pool({ connectionString: dbUrl });
 export const db = drizzle({ client: pool, schema });
 
 export async function initDatabase() {
