@@ -9,23 +9,36 @@ import {
   DropdownMenuSeparator, 
   DropdownMenuTrigger 
 } from "@/components/ui/dropdown-menu";
-import { Menu, Search, Calendar, User as UserIcon, Scissors, LayoutDashboard, Home, Briefcase, Bell, LogOut, LogIn } from "lucide-react";
+import { Menu, Search, Calendar, User as UserIcon, Scissors, LayoutDashboard, Home, Briefcase, Bell, LogOut, LogIn, UserPlus, Mail, Lock, Eye, EyeOff, Sparkles, CheckCircle2 } from "lucide-react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { authApi } from "@/lib/api";
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 export function Navbar() {
   const [location, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const [showLoginDialog, setShowLoginDialog] = useState(false);
+  const [showAuthDialog, setShowAuthDialog] = useState(false);
+  const [authTab, setAuthTab] = useState<"login" | "signup">("login");
   const [loginForm, setLoginForm] = useState({ username: "", password: "" });
+  const [signupForm, setSignupForm] = useState({ 
+    username: "", 
+    password: "", 
+    confirmPassword: "",
+    name: "", 
+    email: "", 
+    role: "customer" as "customer" | "vendor" 
+  });
+  const [showPassword, setShowPassword] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [isRegistering, setIsRegistering] = useState(false);
   
   const { data: user } = useQuery({
     queryKey: ["auth", "me"],
@@ -54,8 +67,8 @@ export function Navbar() {
       const user = await authApi.login(loginForm.username, loginForm.password);
       queryClient.clear();
       queryClient.invalidateQueries({ queryKey: ["auth"] });
-      toast({ title: "Logged in successfully" });
-      setShowLoginDialog(false);
+      toast({ title: "Welcome back!", description: `Logged in as ${user.name}` });
+      setShowAuthDialog(false);
       setLoginForm({ username: "", password: "" });
       if (user.role === "vendor") {
         setLocation("/vendor");
@@ -67,6 +80,47 @@ export function Navbar() {
     } finally {
       setIsLoggingIn(false);
     }
+  };
+
+  const handleSignup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (signupForm.password !== signupForm.confirmPassword) {
+      toast({ title: "Passwords don't match", description: "Please make sure your passwords match", variant: "destructive" });
+      return;
+    }
+    
+    if (signupForm.password.length < 6) {
+      toast({ title: "Password too short", description: "Password must be at least 6 characters", variant: "destructive" });
+      return;
+    }
+    
+    setIsRegistering(true);
+    try {
+      const user = await authApi.register({
+        username: signupForm.username,
+        password: signupForm.password,
+        name: signupForm.name,
+        email: signupForm.email,
+        role: signupForm.role,
+      });
+      queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
+      toast({ title: "Welcome to GlowScout!", description: `Account created successfully` });
+      setShowAuthDialog(false);
+      setSignupForm({ username: "", password: "", confirmPassword: "", name: "", email: "", role: "customer" });
+      if (user.role === "vendor") {
+        setLocation("/vendor");
+      }
+    } catch (error: any) {
+      toast({ title: "Registration failed", description: error.message, variant: "destructive" });
+    } finally {
+      setIsRegistering(false);
+    }
+  };
+
+  const openAuthDialog = (tab: "login" | "signup") => {
+    setAuthTab(tab);
+    setShowAuthDialog(true);
   };
 
   return (
@@ -183,10 +237,16 @@ export function Navbar() {
                     </DropdownMenuItem>
                   </>
                 ) : (
-                  <DropdownMenuItem onClick={() => setShowLoginDialog(true)} className="cursor-pointer" data-testid="menu-login">
-                    <LogIn className="mr-2 h-4 w-4" />
-                    <span>Log in</span>
-                  </DropdownMenuItem>
+                  <>
+                    <DropdownMenuItem onClick={() => openAuthDialog("login")} className="cursor-pointer" data-testid="menu-login">
+                      <LogIn className="mr-2 h-4 w-4" />
+                      <span>Log in</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => openAuthDialog("signup")} className="cursor-pointer" data-testid="menu-signup">
+                      <UserPlus className="mr-2 h-4 w-4" />
+                      <span>Sign up</span>
+                    </DropdownMenuItem>
+                  </>
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
@@ -230,9 +290,14 @@ export function Navbar() {
                       <LogOut className="w-5 h-5" /> Log out
                     </button>
                   ) : (
-                    <button onClick={() => setShowLoginDialog(true)} className="text-lg font-medium text-left flex items-center gap-2">
-                      <LogIn className="w-5 h-5" /> Log in
-                    </button>
+                    <>
+                      <button onClick={() => openAuthDialog("login")} className="text-lg font-medium text-left flex items-center gap-2">
+                        <LogIn className="w-5 h-5" /> Log in
+                      </button>
+                      <button onClick={() => openAuthDialog("signup")} className="text-lg font-medium text-primary text-left flex items-center gap-2">
+                        <UserPlus className="w-5 h-5" /> Sign up
+                      </button>
+                    </>
                   )}
                 </div>
               </SheetContent>
@@ -279,47 +344,223 @@ export function Navbar() {
         ) : null}
       </div>
 
-      <Dialog open={showLoginDialog} onOpenChange={setShowLoginDialog}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle>Log in to GlowScout</DialogTitle>
-            <DialogDescription>
-              Enter your credentials to access your account.
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={handleLogin} className="space-y-4 mt-4">
-            <div className="space-y-2">
-              <Label htmlFor="username">Username</Label>
-              <Input
-                id="username"
-                data-testid="input-username"
-                value={loginForm.username}
-                onChange={(e) => setLoginForm({ ...loginForm, username: e.target.value })}
-                placeholder="Enter your username"
-                required
-              />
+      <Dialog open={showAuthDialog} onOpenChange={setShowAuthDialog}>
+        <DialogContent className="sm:max-w-[480px] p-0 gap-0 overflow-hidden">
+          <div className="bg-gradient-to-br from-primary/10 via-primary/5 to-background p-6 pb-4">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 bg-primary rounded-full flex items-center justify-center">
+                <Scissors className="w-5 h-5 text-primary-foreground" />
+              </div>
+              <div>
+                <h2 className="font-serif text-xl font-bold">GlowScout</h2>
+                <p className="text-xs text-muted-foreground">Your beauty marketplace</p>
+              </div>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                data-testid="input-password"
-                value={loginForm.password}
-                onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
-                placeholder="Enter your password"
-                required
-              />
-            </div>
-            <div className="flex justify-end gap-2 pt-4">
-              <Button type="button" variant="outline" onClick={() => setShowLoginDialog(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={isLoggingIn} data-testid="button-login">
-                {isLoggingIn ? "Logging in..." : "Log in"}
-              </Button>
-            </div>
-          </form>
+          </div>
+          
+          <Tabs value={authTab} onValueChange={(v) => setAuthTab(v as "login" | "signup")} className="w-full">
+            <TabsList className="grid w-full grid-cols-2 rounded-none border-b bg-transparent h-12">
+              <TabsTrigger 
+                value="login" 
+                className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+                data-testid="tab-login"
+              >
+                <LogIn className="w-4 h-4 mr-2" />
+                Log in
+              </TabsTrigger>
+              <TabsTrigger 
+                value="signup" 
+                className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+                data-testid="tab-signup"
+              >
+                <UserPlus className="w-4 h-4 mr-2" />
+                Sign up
+              </TabsTrigger>
+            </TabsList>
+            
+            <TabsContent value="login" className="p-6 pt-5 mt-0">
+              <form onSubmit={handleLogin} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="login-username">Username</Label>
+                  <div className="relative">
+                    <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                    <Input
+                      id="login-username"
+                      className="pl-10"
+                      data-testid="input-login-username"
+                      value={loginForm.username}
+                      onChange={(e) => setLoginForm({ ...loginForm, username: e.target.value })}
+                      placeholder="Enter your username"
+                      required
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="login-password">Password</Label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                    <Input
+                      id="login-password"
+                      type={showPassword ? "text" : "password"}
+                      className="pl-10 pr-10"
+                      data-testid="input-login-password"
+                      value={loginForm.password}
+                      onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
+                      placeholder="Enter your password"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+                <Button type="submit" className="w-full" disabled={isLoggingIn} data-testid="button-login-submit">
+                  {isLoggingIn ? "Logging in..." : "Log in"}
+                </Button>
+                <p className="text-center text-sm text-muted-foreground">
+                  Don't have an account?{" "}
+                  <button 
+                    type="button" 
+                    onClick={() => setAuthTab("signup")} 
+                    className="text-primary hover:underline font-medium"
+                  >
+                    Sign up
+                  </button>
+                </p>
+              </form>
+            </TabsContent>
+            
+            <TabsContent value="signup" className="p-6 pt-5 mt-0">
+              <form onSubmit={handleSignup} className="space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="signup-name">Full Name</Label>
+                    <Input
+                      id="signup-name"
+                      data-testid="input-signup-name"
+                      value={signupForm.name}
+                      onChange={(e) => setSignupForm({ ...signupForm, name: e.target.value })}
+                      placeholder="John Doe"
+                      required
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="signup-username">Username</Label>
+                    <Input
+                      id="signup-username"
+                      data-testid="input-signup-username"
+                      value={signupForm.username}
+                      onChange={(e) => setSignupForm({ ...signupForm, username: e.target.value })}
+                      placeholder="johndoe"
+                      required
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="signup-email">Email</Label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                    <Input
+                      id="signup-email"
+                      type="email"
+                      className="pl-10"
+                      data-testid="input-signup-email"
+                      value={signupForm.email}
+                      onChange={(e) => setSignupForm({ ...signupForm, email: e.target.value })}
+                      placeholder="john@example.com"
+                      required
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="signup-password">Password</Label>
+                    <div className="relative">
+                      <Input
+                        id="signup-password"
+                        type={showPassword ? "text" : "password"}
+                        className="pr-10"
+                        data-testid="input-signup-password"
+                        value={signupForm.password}
+                        onChange={(e) => setSignupForm({ ...signupForm, password: e.target.value })}
+                        placeholder="Min. 6 characters"
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="signup-confirm">Confirm</Label>
+                    <Input
+                      id="signup-confirm"
+                      type={showPassword ? "text" : "password"}
+                      data-testid="input-signup-confirm"
+                      value={signupForm.confirmPassword}
+                      onChange={(e) => setSignupForm({ ...signupForm, confirmPassword: e.target.value })}
+                      placeholder="Confirm password"
+                      required
+                    />
+                  </div>
+                </div>
+                
+                <div className="space-y-3">
+                  <Label>I want to</Label>
+                  <RadioGroup 
+                    value={signupForm.role} 
+                    onValueChange={(v) => setSignupForm({ ...signupForm, role: v as "customer" | "vendor" })}
+                    className="grid grid-cols-2 gap-3"
+                  >
+                    <div className={`relative flex items-center p-3 rounded-lg border-2 cursor-pointer transition-all ${signupForm.role === "customer" ? "border-primary bg-primary/5" : "border-muted hover:border-muted-foreground/30"}`}>
+                      <RadioGroupItem value="customer" id="customer" className="sr-only" />
+                      <label htmlFor="customer" className="flex items-center gap-2 cursor-pointer w-full">
+                        <Search className="w-4 h-4 text-primary" />
+                        <div>
+                          <div className="font-medium text-sm">Book Services</div>
+                          <div className="text-xs text-muted-foreground">Find salons</div>
+                        </div>
+                      </label>
+                      {signupForm.role === "customer" && <CheckCircle2 className="w-4 h-4 text-primary absolute top-2 right-2" />}
+                    </div>
+                    <div className={`relative flex items-center p-3 rounded-lg border-2 cursor-pointer transition-all ${signupForm.role === "vendor" ? "border-primary bg-primary/5" : "border-muted hover:border-muted-foreground/30"}`}>
+                      <RadioGroupItem value="vendor" id="vendor" className="sr-only" />
+                      <label htmlFor="vendor" className="flex items-center gap-2 cursor-pointer w-full">
+                        <Briefcase className="w-4 h-4 text-primary" />
+                        <div>
+                          <div className="font-medium text-sm">List My Salon</div>
+                          <div className="text-xs text-muted-foreground">Get bookings</div>
+                        </div>
+                      </label>
+                      {signupForm.role === "vendor" && <CheckCircle2 className="w-4 h-4 text-primary absolute top-2 right-2" />}
+                    </div>
+                  </RadioGroup>
+                </div>
+                
+                <Button type="submit" className="w-full" disabled={isRegistering} data-testid="button-signup-submit">
+                  {isRegistering ? "Creating account..." : "Create account"}
+                </Button>
+                <p className="text-center text-sm text-muted-foreground">
+                  Already have an account?{" "}
+                  <button 
+                    type="button" 
+                    onClick={() => setAuthTab("login")} 
+                    className="text-primary hover:underline font-medium"
+                  >
+                    Log in
+                  </button>
+                </p>
+              </form>
+            </TabsContent>
+          </Tabs>
         </DialogContent>
       </Dialog>
     </>
