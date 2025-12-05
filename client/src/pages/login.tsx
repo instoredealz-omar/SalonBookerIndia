@@ -20,9 +20,8 @@ export default function LoginPage() {
 
   const loginMutation = useMutation({
     mutationFn: (data: { username: string; password: string }) => authApi.login(data.username, data.password),
-    onSuccess: (user) => {
+    onSuccess: async (user) => {
       queryClient.setQueryData(["auth", "me"], user);
-      queryClient.invalidateQueries({ queryKey: ["auth"] });
       queryClient.invalidateQueries({ queryKey: ["vendor"] });
       queryClient.invalidateQueries({ queryKey: ["bookings"] });
       queryClient.invalidateQueries({ queryKey: ["admin"] });
@@ -30,6 +29,7 @@ export default function LoginPage() {
         title: "Welcome back!",
         description: `Logged in as ${user.name}`,
       });
+      await new Promise(resolve => setTimeout(resolve, 50));
       if (user.role === "vendor") {
         setLocation("/vendor");
       } else if (user.role === "admin") {

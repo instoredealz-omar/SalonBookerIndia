@@ -10,6 +10,8 @@ export const promoStatusEnum = pgEnum("promo_status", ["active", "paused", "expi
 export const featuredSlotTypeEnum = pgEnum("featured_slot_type", ["top_picks", "recommended_category", "trending_area", "banner", "homepage_top"]);
 export const vendorPlanTypeEnum = pgEnum("vendor_plan_type", ["free", "basic", "pro", "enterprise"]);
 export const vendorPlanStatusEnum = pgEnum("vendor_plan_status", ["active", "cancelled", "expired"]);
+export const serviceTypeEnum = pgEnum("service_type", ["home", "instore", "both"]);
+export const serviceLocationEnum = pgEnum("service_location", ["home", "instore"]);
 
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -31,6 +33,8 @@ export const vendors = pgTable("vendors", {
   description: text("description").notNull(),
   image: text("image"),
   isFeatured: boolean("is_featured").notNull().default(false),
+  openingHour: text("opening_hour").notNull().default("08:00"),
+  closingHour: text("closing_hour").notNull().default("23:00"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -42,6 +46,7 @@ export const services = pgTable("services", {
   price: integer("price").notNull(), // stored in smallest currency unit (paise)
   duration: integer("duration").notNull(), // minutes
   category: text("category").notNull(),
+  serviceType: serviceTypeEnum("service_type").notNull().default("instore"),
   image: text("image"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
@@ -53,6 +58,7 @@ export const bookings = pgTable("bookings", {
   serviceId: varchar("service_id").notNull().references(() => services.id, { onDelete: "cascade" }),
   date: text("date").notNull(), // YYYY-MM-DD format
   time: text("time").notNull(), // HH:MM AM/PM format
+  serviceLocation: serviceLocationEnum("service_location").notNull().default("instore"),
   status: bookingStatusEnum("status").notNull().default("pending"),
   price: integer("price").notNull(),
   commission: integer("commission").notNull().default(0), // 15% commission stored in smallest currency unit
