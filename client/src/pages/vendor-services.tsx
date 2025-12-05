@@ -39,6 +39,7 @@ export default function VendorServices() {
     price: "",
     duration: "",
     category: "",
+    serviceType: "instore" as "home" | "instore" | "both",
   });
 
   const { data: vendor, isLoading: vendorLoading } = useQuery({
@@ -94,7 +95,7 @@ export default function VendorServices() {
   });
 
   const resetForm = () => {
-    setFormData({ name: "", description: "", price: "", duration: "", category: "" });
+    setFormData({ name: "", description: "", price: "", duration: "", category: "", serviceType: "instore" });
   };
 
   const handleOpenEdit = (service: Service) => {
@@ -105,6 +106,7 @@ export default function VendorServices() {
       price: service.price.toString(),
       duration: service.duration.toString(),
       category: service.category,
+      serviceType: service.serviceType || "instore",
     });
     setOpen(true);
   };
@@ -119,6 +121,7 @@ export default function VendorServices() {
       price: parseInt(formData.price),
       duration: parseInt(formData.duration),
       category: formData.category,
+      serviceType: formData.serviceType,
     };
 
     if (editService) {
@@ -303,6 +306,19 @@ export default function VendorServices() {
                     data-testid="input-description"
                   />
                 </div>
+                <div className="grid grid-cols-4 items-center gap-4">
+                  <Label htmlFor="serviceType" className="text-right">Service Location</Label>
+                  <Select value={formData.serviceType} onValueChange={(value: "home" | "instore" | "both") => setFormData({ ...formData, serviceType: value })}>
+                    <SelectTrigger className="col-span-3" data-testid="select-service-type">
+                      <SelectValue placeholder="Select service location" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="instore">In-Store Only</SelectItem>
+                      <SelectItem value="home">Home Service Only</SelectItem>
+                      <SelectItem value="both">Both (Home & In-Store)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
               <DialogFooter>
                 <Button 
@@ -337,6 +353,7 @@ export default function VendorServices() {
                   <TableRow>
                     <TableHead>Service Name</TableHead>
                     <TableHead>Category</TableHead>
+                    <TableHead>Location</TableHead>
                     <TableHead>Duration</TableHead>
                     <TableHead>Price</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
@@ -354,6 +371,15 @@ export default function VendorServices() {
                       <TableCell>
                         <span className="capitalize px-2 py-1 bg-secondary rounded-md text-xs font-medium">
                           {service.category}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <span className={`capitalize px-2 py-1 rounded-md text-xs font-medium ${
+                          service.serviceType === 'home' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300' :
+                          service.serviceType === 'both' ? 'bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300' :
+                          'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300'
+                        }`}>
+                          {service.serviceType === 'home' ? 'Home' : service.serviceType === 'both' ? 'Both' : 'In-Store'}
                         </span>
                       </TableCell>
                       <TableCell>

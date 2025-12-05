@@ -18,6 +18,8 @@ export interface Vendor {
   description: string;
   image: string | null;
   isFeatured: boolean;
+  openingHour: string;
+  closingHour: string;
   rating?: number;
   reviewCount?: number;
 }
@@ -30,6 +32,7 @@ export interface Service {
   price: number;
   duration: number;
   category: string;
+  serviceType: "home" | "instore" | "both";
   image: string | null;
 }
 
@@ -40,6 +43,7 @@ export interface Booking {
   serviceId: string;
   date: string;
   time: string;
+  serviceLocation: "home" | "instore";
   status: "pending" | "confirmed" | "rejected" | "completed";
   price: number;
   serviceName?: string;
@@ -233,7 +237,7 @@ export const serviceApi = {
     return res.json() as Promise<Service[]>;
   },
 
-  async create(data: { vendorId: string; name: string; description: string; price: number; duration: number; category: string; image?: string }) {
+  async create(data: { vendorId: string; name: string; description: string; price: number; duration: number; category: string; serviceType?: "home" | "instore" | "both"; image?: string }) {
     const res = await fetch("/api/services", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -282,7 +286,7 @@ export const bookingApi = {
     return res.json() as Promise<Booking[]>;
   },
 
-  async create(data: { vendorId: string; serviceId: string; date: string; time: string; price: number }) {
+  async create(data: { vendorId: string; serviceId: string; date: string; time: string; price: number; serviceLocation?: "home" | "instore" }) {
     const res = await fetch("/api/bookings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

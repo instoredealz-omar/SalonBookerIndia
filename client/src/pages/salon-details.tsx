@@ -4,14 +4,16 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Star, MapPin, Clock, Check } from "lucide-react";
+import { Star, MapPin, Clock, Check, Home, Store } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { useState } from "react";
 import { format, addDays } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { vendorApi, serviceApi, reviewApi, bookingApi, blockedSlotApi, type Service } from "@/lib/api";
+import { vendorApi, serviceApi, reviewApi, bookingApi, blockedSlotApi, type Service, type Vendor } from "@/lib/api";
 import { Skeleton } from "@/components/ui/skeleton";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
 
 export default function SalonDetails() {
   const { id } = useParams();
@@ -73,7 +75,7 @@ export default function SalonDetails() {
                 <Star className="w-4 h-4 text-amber-400 fill-current" /> 
                 {vendor.rating || 0} ({vendor.reviewCount || 0} reviews)
               </span>
-              <span className="flex items-center gap-1"><Clock className="w-4 h-4" /> Open today: 10:00 AM - 8:00 PM</span>
+              <span className="flex items-center gap-1"><Clock className="w-4 h-4" /> Open: {vendor.openingHour || "08:00"} - {vendor.closingHour || "23:00"}</span>
             </div>
           </div>
         </div>
@@ -105,7 +107,7 @@ export default function SalonDetails() {
                 </div>
               ) : (
                 services.map(service => (
-                  <ServiceItem key={service.id} service={service} vendorId={vendor.id} salonName={vendor.salonName} />
+                  <ServiceItem key={service.id} service={service} vendor={vendor} />
                 ))
               )}
             </TabsContent>
@@ -158,8 +160,7 @@ export default function SalonDetails() {
           <div className="sticky top-24 bg-card border rounded-xl shadow-sm p-6">
             <h3 className="font-serif text-xl font-bold mb-4">Opening Hours</h3>
             <div className="space-y-2 text-sm mb-6">
-              <div className="flex justify-between"><span>Monday - Friday</span> <span>10:00 AM - 8:00 PM</span></div>
-              <div className="flex justify-between"><span>Saturday</span> <span>09:00 AM - 9:00 PM</span></div>
+              <div className="flex justify-between"><span>Monday - Saturday</span> <span>{vendor.openingHour || "08:00"} - {vendor.closingHour || "23:00"}</span></div>
               <div className="flex justify-between text-destructive"><span>Sunday</span> <span>Closed</span></div>
             </div>
             <Separator className="my-4" />
@@ -184,28 +185,46 @@ export default function SalonDetails() {
   );
 }
 
-function ServiceItem({ service, vendorId, salonName }: { service: Service; vendorId: string; salonName: string }) {
+function generateTimeSlots(openingHour: string, closingHour: string): string[] {
+  const slots: string[] = [];
+  const [openH] = openingHour.split(':').map(Number);
+  const [closeH] = closingHour.split(':').map(Number);
+  
+  for (let hour = openH; hour < closeH; hour++) {
+    const isPM = hour >= 12;
+    const displayHour = hour > 12 ? hour - 12 : hour === 0 ? 12 : hour;
+    const suffix = isPM ? 'PM' : 'AM';
+    slots.push(`${displayHour}:00 ${suffix}`);
+  }
+  
+  return slots;
+}
+
+function ServiceItem({ service, vendor }: { service: Service; vendor: Vendor }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
+  const [selectedLocation, setSelectedLocation] = useState<"home" | "instore">(
+    service.serviceType === "home" ? "home" : "instore"
+  );
 
   const { data: blockedSlots = [] } = useQuery({
-    queryKey: ["blocked-slots", vendorId],
-    queryFn: () => blockedSlotApi.getByVendorId(vendorId),
+    queryKey: ["blocked-slots", vendor.id],
+    queryFn: () => blockedSlotApi.getByVendorId(vendor.id),
     enabled: open,
   });
 
   const bookingMutation = useMutation({
-    mutationFn: (data: { vendorId: string; serviceId: string; date: string; time: string; price: number }) => 
+    mutationFn: (data: { vendorId: string; serviceId: string; date: string; time: string; price: number; serviceLocation: "home" | "instore" }) => 
       bookingApi.create(data),
     onSuccess: () => {
       setOpen(false);
       queryClient.invalidateQueries({ queryKey: ["bookings"] });
       toast({
         title: "Booking Request Sent!",
-        description: `Your appointment for ${service.name} at ${salonName} is pending confirmation.`,
+        description: `Your appointment for ${service.name} at ${vendor.salonName} is pending confirmation.`,
       });
     },
     onError: (error: Error) => {
@@ -221,15 +240,16 @@ function ServiceItem({ service, vendorId, salonName }: { service: Service; vendo
     if (!selectedDate || !selectedTime) return;
     
     bookingMutation.mutate({
-      vendorId,
+      vendorId: vendor.id,
       serviceId: service.id,
       date: format(selectedDate, "yyyy-MM-dd"),
       time: selectedTime,
       price: service.price,
+      serviceLocation: selectedLocation,
     });
   };
 
-  const allTimeSlots = ["9:00 AM", "10:00 AM", "11:00 AM", "12:00 PM", "1:00 PM", "2:00 PM", "3:00 PM", "4:00 PM", "5:00 PM", "6:00 PM"];
+  const allTimeSlots = generateTimeSlots(vendor.openingHour || "08:00", vendor.closingHour || "23:00");
   
   const getAvailableTimeSlots = () => {
     if (!selectedDate) return allTimeSlots;
@@ -252,9 +272,18 @@ function ServiceItem({ service, vendorId, salonName }: { service: Service; vendo
           <span className="font-bold text-lg">₹{service.price}</span>
         </div>
         <p className="text-sm text-muted-foreground mb-2">{service.description}</p>
-        <div className="flex gap-3 text-xs text-muted-foreground">
+        <div className="flex gap-3 text-xs text-muted-foreground items-center">
           <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> {service.duration} mins</span>
           <span className="px-2 py-0.5 bg-secondary rounded-full text-secondary-foreground">{service.category}</span>
+          <span className={`px-2 py-0.5 rounded-full flex items-center gap-1 ${
+            service.serviceType === 'home' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300' :
+            service.serviceType === 'both' ? 'bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300' :
+            'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300'
+          }`}>
+            {service.serviceType === 'home' ? <><Home className="w-3 h-3" /> Home</> : 
+             service.serviceType === 'both' ? <><Home className="w-3 h-3" /> Home & In-Store</> : 
+             <><Store className="w-3 h-3" /> In-Store</>}
+          </span>
         </div>
       </div>
       
@@ -312,6 +341,30 @@ function ServiceItem({ service, vendorId, salonName }: { service: Service; vendo
                 </div>
               )}
             </div>
+
+            {service.serviceType === "both" && (
+              <div className="space-y-2">
+                <h4 className="font-medium text-sm">Service Location</h4>
+                <RadioGroup 
+                  value={selectedLocation} 
+                  onValueChange={(value: "home" | "instore") => setSelectedLocation(value)}
+                  className="flex gap-4"
+                >
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="instore" id="instore" />
+                    <Label htmlFor="instore" className="flex items-center gap-2 cursor-pointer">
+                      <Store className="w-4 h-4" /> In-Store
+                    </Label>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="home" id="home" />
+                    <Label htmlFor="home" className="flex items-center gap-2 cursor-pointer">
+                      <Home className="w-4 h-4" /> At Home
+                    </Label>
+                  </div>
+                </RadioGroup>
+              </div>
+            )}
             
             <div className="bg-secondary/30 p-4 rounded-lg mt-2 space-y-2">
               <div className="flex justify-between text-sm">
@@ -321,6 +374,12 @@ function ServiceItem({ service, vendorId, salonName }: { service: Service; vendo
               <div className="flex justify-between text-sm">
                 <span>Duration</span>
                 <span className="font-medium">{service.duration} mins</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span>Location</span>
+                <span className="font-medium flex items-center gap-1">
+                  {selectedLocation === "home" ? <><Home className="w-3 h-3" /> At Home</> : <><Store className="w-3 h-3" /> In-Store</>}
+                </span>
               </div>
               <Separator />
               <div className="flex justify-between font-bold">

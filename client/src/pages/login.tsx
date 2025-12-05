@@ -22,18 +22,18 @@ export default function LoginPage() {
     mutationFn: (data: { username: string; password: string }) => authApi.login(data.username, data.password),
     onSuccess: async (user) => {
       queryClient.setQueryData(["auth", "me"], user);
-      queryClient.invalidateQueries({ queryKey: ["vendor"] });
-      queryClient.invalidateQueries({ queryKey: ["bookings"] });
-      queryClient.invalidateQueries({ queryKey: ["admin"] });
+      await queryClient.invalidateQueries({ queryKey: ["vendor"] });
+      await queryClient.invalidateQueries({ queryKey: ["bookings"] });
+      await queryClient.invalidateQueries({ queryKey: ["admin"] });
       toast({
         title: "Welcome back!",
         description: `Logged in as ${user.name}`,
       });
-      await new Promise(resolve => setTimeout(resolve, 50));
+      await new Promise(resolve => setTimeout(resolve, 100));
       if (user.role === "vendor") {
-        setLocation("/vendor");
+        window.location.href = "/vendor";
       } else if (user.role === "admin") {
-        setLocation("/admin");
+        window.location.href = "/admin";
       } else {
         setLocation("/");
       }

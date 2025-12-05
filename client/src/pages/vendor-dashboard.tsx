@@ -60,6 +60,11 @@ export default function VendorDashboard() {
     recurringDay: 0,
   });
 
+  const [hoursForm, setHoursForm] = useState({
+    openingHour: "08:00",
+    closingHour: "23:00",
+  });
+
   const handleLogout = async () => {
     try {
       await logout();
@@ -160,6 +165,19 @@ export default function VendorDashboard() {
     },
   });
 
+  const updateHoursMutation = useMutation({
+    mutationFn: (data: { openingHour: string; closingHour: string }) =>
+      vendorApi.update(vendor!.id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["vendor"] });
+      setHoursOpen(false);
+      toast({ title: "Hours Updated", description: "Your opening hours have been saved." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update hours.", variant: "destructive" });
+    },
+  });
+
   const handleEditProfile = () => {
     if (vendor) {
       setProfileForm({
@@ -170,6 +188,20 @@ export default function VendorDashboard() {
       });
       setEditProfileOpen(true);
     }
+  };
+
+  const handleEditHours = () => {
+    if (vendor) {
+      setHoursForm({
+        openingHour: vendor.openingHour || "08:00",
+        closingHour: vendor.closingHour || "23:00",
+      });
+      setHoursOpen(true);
+    }
+  };
+
+  const handleSaveHours = () => {
+    updateHoursMutation.mutate(hoursForm);
   };
 
   const handleSaveProfile = () => {
@@ -618,7 +650,7 @@ export default function VendorDashboard() {
                 <Button 
                   variant="outline" 
                   className="w-full justify-start"
-                  onClick={() => setHoursOpen(true)}
+                  onClick={handleEditHours}
                   data-testid="button-update-hours"
                 >
                   <Clock className="w-4 h-4 mr-2" /> Update Opening Hours
@@ -933,28 +965,66 @@ export default function VendorDashboard() {
 
       {/* Opening Hours Dialog */}
       <Dialog open={hoursOpen} onOpenChange={setHoursOpen}>
-        <DialogContent className="sm:max-w-[500px]">
+        <DialogContent className="sm:max-w-[400px]">
           <DialogHeader>
             <DialogTitle>Update Opening Hours</DialogTitle>
-            <DialogDescription>Set your salon's operating hours</DialogDescription>
+            <DialogDescription>Set your salon's operating hours (applies to all days)</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-3 py-4">
-            {["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map((day) => (
-              <div key={day} className="flex items-center gap-4">
-                <span className="w-24 text-sm font-medium">{day}</span>
-                <Input type="time" defaultValue="09:00" className="w-28" />
-                <span className="text-muted-foreground">to</span>
-                <Input type="time" defaultValue="18:00" className="w-28" />
-              </div>
-            ))}
+          <div className="grid gap-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="openingHour">Opening Time</Label>
+              <Select 
+                value={hoursForm.openingHour} 
+                onValueChange={(value) => setHoursForm({ ...hoursForm, openingHour: value })}
+              >
+                <SelectTrigger data-testid="select-opening-hour">
+                  <SelectValue placeholder="Select opening time" />
+                </SelectTrigger>
+                <SelectContent>
+                  {Array.from({ length: 24 }, (_, i) => {
+                    const hour = i.toString().padStart(2, '0');
+                    return (
+                      <SelectItem key={hour} value={`${hour}:00`}>
+                        {hour}:00
+                      </SelectItem>
+                    );
+                  })}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="closingHour">Closing Time</Label>
+              <Select 
+                value={hoursForm.closingHour} 
+                onValueChange={(value) => setHoursForm({ ...hoursForm, closingHour: value })}
+              >
+                <SelectTrigger data-testid="select-closing-hour">
+                  <SelectValue placeholder="Select closing time" />
+                </SelectTrigger>
+                <SelectContent>
+                  {Array.from({ length: 24 }, (_, i) => {
+                    const hour = i.toString().padStart(2, '0');
+                    return (
+                      <SelectItem key={hour} value={`${hour}:00`}>
+                        {hour}:00
+                      </SelectItem>
+                    );
+                  })}
+                </SelectContent>
+              </Select>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Current hours: {hoursForm.openingHour} - {hoursForm.closingHour}
+            </p>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setHoursOpen(false)}>Cancel</Button>
-            <Button onClick={() => {
-              toast({ title: "Hours Updated", description: "Your opening hours have been saved." });
-              setHoursOpen(false);
-            }} data-testid="button-save-hours">
-              Save Hours
+            <Button 
+              onClick={handleSaveHours} 
+              disabled={updateHoursMutation.isPending}
+              data-testid="button-save-hours"
+            >
+              {updateHoursMutation.isPending ? "Saving..." : "Save Hours"}
             </Button>
           </DialogFooter>
         </DialogContent>
