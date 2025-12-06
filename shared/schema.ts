@@ -36,6 +36,8 @@ export const vendors = pgTable("vendors", {
   isFeatured: boolean("is_featured").notNull().default(false),
   openingHour: text("opening_hour").notNull().default("08:00"),
   closingHour: text("closing_hour").notNull().default("23:00"),
+  latitude: text("latitude"),
+  longitude: text("longitude"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
