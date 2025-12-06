@@ -269,7 +269,7 @@ function ServiceItem({ service, vendor }: { service: Service; vendor: Vendor }) 
         amount: order.amount,
         currency: order.currency,
         order_id: order.orderId,
-        name: "GlowScout",
+        name: "BeautifyGo",
         description: `Booking: ${service.name} at ${vendor.salonName}`,
         handler: async (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
           try {

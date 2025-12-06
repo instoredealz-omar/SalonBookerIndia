@@ -51,7 +51,7 @@ const mockNotifications: Notification[] = [
   },
   {
     id: '5',
-    title: 'Welcome to GlowScout',
+    title: 'Welcome to BeautifyGo',
     message: 'Thanks for joining! Complete your profile to get personalized recommendations.',
     type: 'system',
     time: '1 week ago',

@@ -1,6 +1,6 @@
 {
-  "name": "GlowScout - Beauty Salon Booking",
-  "short_name": "GlowScout",
+  "name": "BeautifyGo - Beauty Salon Booking",
+  "short_name": "BeautifyGo",
   "description": "Discover and book the best salons, spas, and beauty professionals near you",
   "start_url": "/",
   "display": "standalone",

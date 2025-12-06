@@ -1,4 +1,4 @@
-const CACHE_NAME = 'glowscout-v2';
+const CACHE_NAME = 'beautifygo-v1';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -22,7 +22,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames
-          .filter((name) => name.startsWith('glowscout-') && name !== CACHE_NAME)
+          .filter((name) => (name.startsWith('beautifygo-') || name.startsWith('glowscout-')) && name !== CACHE_NAME)
           .map((name) => caches.delete(name))
       );
     })

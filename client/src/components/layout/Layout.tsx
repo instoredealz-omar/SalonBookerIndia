@@ -13,7 +13,7 @@ export function Layout({ children }: LayoutProps) {
       <footer className="bg-muted/30 border-t py-8 md:py-12 mt-12 md:mt-24 mb-20 md:mb-0">
         <div className="container mx-auto px-4 grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-8">
           <div className="col-span-2 md:col-span-1">
-            <h3 className="font-serif text-lg font-bold mb-3 md:mb-4">GlowScout</h3>
+            <h3 className="font-serif text-lg font-bold mb-3 md:mb-4">BeautifyGo</h3>
             <p className="text-muted-foreground text-sm mb-4">
               Connecting you with the best beauty professionals in your city.
             </p>

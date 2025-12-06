@@ -427,7 +427,7 @@ export default function Home() {
             <div className="flex justify-between items-end mb-10">
               <div>
                 <Badge className="mb-3 bg-blue-500/10 text-blue-600 border-blue-500/20">
-                  <TrendingUp className="w-3 h-3 mr-1" /> New on GlowScout
+                  <TrendingUp className="w-3 h-3 mr-1" /> New on BeautifyGo
                 </Badge>
                 <h2 className="font-serif text-3xl font-bold">Recently Joined Salons</h2>
                 <p className="text-muted-foreground mt-2">Discover the latest additions to our platform</p>
@@ -542,7 +542,7 @@ export default function Home() {
         </div>
       </section>
       
-      {/* Join GlowScout CTA for non-logged users */}
+      {/* Join BeautifyGo CTA for non-logged users */}
       {!user && (
         <section className="py-16 bg-gradient-to-br from-primary/10 via-background to-secondary/10">
           <div className="container mx-auto px-4">

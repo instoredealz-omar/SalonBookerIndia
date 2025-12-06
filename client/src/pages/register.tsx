@@ -30,7 +30,7 @@ export default function RegisterPage() {
       queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
       toast({
         title: "Account Created!",
-        description: `Welcome to GlowScout, ${user.name}!`,
+        description: `Welcome to BeautifyGo, ${user.name}!`,
       });
       if (user.role === "vendor") {
         setLocation("/vendor");
@@ -73,10 +73,10 @@ export default function RegisterPage() {
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="mx-auto w-12 h-12 bg-primary rounded-lg flex items-center justify-center mb-4">
-            <span className="text-2xl font-serif font-bold text-white">G</span>
+            <span className="text-2xl font-serif font-bold text-white">B</span>
           </div>
           <CardTitle className="font-serif text-2xl">Create Account</CardTitle>
-          <CardDescription>Join GlowScout today</CardDescription>
+          <CardDescription>Join BeautifyGo today</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">

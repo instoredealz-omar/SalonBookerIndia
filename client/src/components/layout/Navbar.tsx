@@ -105,7 +105,7 @@ export function Navbar() {
         role: signupForm.role,
       });
       queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
-      toast({ title: "Welcome to GlowScout!", description: `Account created successfully` });
+      toast({ title: "Welcome to BeautifyGo!", description: `Account created successfully` });
       setShowAuthDialog(false);
       setSignupForm({ username: "", password: "", confirmPassword: "", name: "", email: "", role: "customer" });
       if (user.role === "vendor") {
@@ -132,7 +132,7 @@ export function Navbar() {
               <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center">
                 <Scissors className="w-4 h-4 text-primary-foreground" />
               </div>
-              <span className="font-serif text-xl font-bold tracking-tight">GlowScout</span>
+              <span className="font-serif text-xl font-bold tracking-tight">BeautifyGo</span>
             </Link>
             
             <div className="hidden md:flex gap-2 ml-6">
@@ -358,7 +358,7 @@ export function Navbar() {
                 <Scissors className="w-5 h-5 text-primary-foreground" />
               </div>
               <div>
-                <h2 className="font-serif text-xl font-bold">GlowScout</h2>
+                <h2 className="font-serif text-xl font-bold">BeautifyGo</h2>
                 <p className="text-xs text-muted-foreground">Your beauty marketplace</p>
               </div>
             </div>

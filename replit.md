@@ -1,8 +1,8 @@
-# GlowScout - Beauty Salon Booking Platform
+# BeautifyGo - Beauty Salon Booking Platform
 
 ## Overview
 
-GlowScout is a full-stack beauty salon discovery and booking marketplace built for the Indian market. The application connects customers with beauty salons, spas, and dermatology clinics, enabling real-time appointment booking, reviews, and vendor management.
+BeautifyGo is a full-stack beauty salon discovery and booking marketplace built for the Indian market. The application connects customers with beauty salons, spas, and dermatology clinics, enabling real-time appointment booking, reviews, and vendor management.
 
 The platform supports three user roles:
 - **Customers**: Browse salons, book appointments, leave reviews
