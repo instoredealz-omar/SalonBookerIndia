@@ -65,6 +65,14 @@ export default function VendorDashboard() {
     closingHour: "23:00",
   });
 
+  const [createProfileOpen, setCreateProfileOpen] = useState(false);
+  const [newProfileForm, setNewProfileForm] = useState({
+    salonName: "",
+    address: "",
+    city: "",
+    description: "",
+  });
+
   const handleLogout = async () => {
     try {
       await logout();
@@ -222,6 +230,34 @@ export default function VendorDashboard() {
     });
   };
 
+  const createVendorMutation = useMutation({
+    mutationFn: (data: { userId: string; salonName: string; address: string; city: string; description: string }) =>
+      vendorApi.create(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["vendor", "current", user?.id] });
+      setCreateProfileOpen(false);
+      toast({ title: "Salon Created!", description: "Your salon profile has been created successfully." });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message || "Failed to create salon profile.", variant: "destructive" });
+    },
+  });
+
+  const handleCreateProfile = () => {
+    if (!user) return;
+    if (!newProfileForm.salonName || !newProfileForm.address || !newProfileForm.city || !newProfileForm.description) {
+      toast({ title: "Error", description: "Please fill in all fields", variant: "destructive" });
+      return;
+    }
+    createVendorMutation.mutate({
+      userId: user.id,
+      salonName: newProfileForm.salonName,
+      address: newProfileForm.address,
+      city: newProfileForm.city,
+      description: newProfileForm.description,
+    });
+  };
+
   const calendarEvents = useMemo(() => {
     const events: any[] = [];
     
@@ -343,16 +379,79 @@ export default function VendorDashboard() {
   if (!vendor) {
     return (
       <div className="min-h-screen bg-background">
-        <div className="container mx-auto px-4 py-8 text-center">
-          <h1 className="font-serif text-3xl font-bold mb-4">No Vendor Profile</h1>
-          <p className="text-muted-foreground mb-4">Your account doesn't have a vendor profile. Please register as a vendor or use a vendor account.</p>
-          <div className="flex gap-4 justify-center">
-            <Link href="/register">
-              <Button data-testid="button-register-vendor">Register as Vendor</Button>
-            </Link>
-            <Link href="/">
-              <Button variant="outline">Go to Home</Button>
-            </Link>
+        <div className="container mx-auto px-4 py-8">
+          <div className="max-w-2xl mx-auto">
+            <Card>
+              <CardHeader className="text-center">
+                <div className="mx-auto w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mb-4">
+                  <Settings className="w-8 h-8 text-primary" />
+                </div>
+                <CardTitle className="font-serif text-2xl">Create Your Salon Profile</CardTitle>
+                <CardDescription>
+                  Welcome! Set up your salon profile to start receiving bookings from customers.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="salonName">Salon Name *</Label>
+                  <Input
+                    id="salonName"
+                    placeholder="e.g., Glamour Beauty Salon"
+                    value={newProfileForm.salonName}
+                    onChange={(e) => setNewProfileForm({ ...newProfileForm, salonName: e.target.value })}
+                    data-testid="input-salon-name"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="address">Address *</Label>
+                  <Input
+                    id="address"
+                    placeholder="e.g., 123 Main Street, Sector 15"
+                    value={newProfileForm.address}
+                    onChange={(e) => setNewProfileForm({ ...newProfileForm, address: e.target.value })}
+                    data-testid="input-address"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="city">City *</Label>
+                  <Input
+                    id="city"
+                    placeholder="e.g., Mumbai"
+                    value={newProfileForm.city}
+                    onChange={(e) => setNewProfileForm({ ...newProfileForm, city: e.target.value })}
+                    data-testid="input-city"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="description">Description *</Label>
+                  <Textarea
+                    id="description"
+                    placeholder="Describe your salon, services, and what makes you special..."
+                    value={newProfileForm.description}
+                    onChange={(e) => setNewProfileForm({ ...newProfileForm, description: e.target.value })}
+                    rows={4}
+                    data-testid="input-description"
+                  />
+                </div>
+                <div className="flex gap-4 pt-4">
+                  <Button
+                    onClick={handleCreateProfile}
+                    disabled={createVendorMutation.isPending}
+                    className="flex-1"
+                    data-testid="button-create-salon"
+                  >
+                    {createVendorMutation.isPending ? "Creating..." : "Create Salon Profile"}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={handleLogout}
+                    data-testid="button-logout"
+                  >
+                    Log Out
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
           </div>
         </div>
       </div>

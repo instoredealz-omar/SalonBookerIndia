@@ -229,10 +229,15 @@ export default function VendorCalendar() {
       <div className="min-h-screen bg-background">
         <div className="container mx-auto px-4 py-8 text-center">
           <h1 className="font-serif text-3xl font-bold mb-4">No Vendor Profile</h1>
-          <p className="text-muted-foreground mb-4">Your account doesn't have a vendor profile.</p>
-          <Link href="/register">
-            <Button data-testid="button-register-vendor">Register as Vendor</Button>
-          </Link>
+          <p className="text-muted-foreground mb-4">Your account doesn't have a vendor profile. Please create your salon profile first.</p>
+          <div className="flex gap-4 justify-center">
+            <Link href="/vendor">
+              <Button data-testid="button-create-profile">Create Salon Profile</Button>
+            </Link>
+            <Button variant="outline" onClick={handleLogout}>
+              Log Out
+            </Button>
+          </div>
         </div>
       </div>
     );
