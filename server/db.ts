@@ -57,6 +57,48 @@ export async function initDatabase() {
         IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'vendors' AND column_name = 'longitude') THEN
           ALTER TABLE vendors ADD COLUMN longitude TEXT;
         END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'vendors' AND column_name = 'owner_name') THEN
+          ALTER TABLE vendors ADD COLUMN owner_name TEXT;
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'vendors' AND column_name = 'owner_mobile') THEN
+          ALTER TABLE vendors ADD COLUMN owner_mobile TEXT;
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'vendors' AND column_name = 'mobile_verified') THEN
+          ALTER TABLE vendors ADD COLUMN mobile_verified BOOLEAN NOT NULL DEFAULT FALSE;
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'vendors' AND column_name = 'gstin') THEN
+          ALTER TABLE vendors ADD COLUMN gstin TEXT;
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'vendors' AND column_name = 'area') THEN
+          ALTER TABLE vendors ADD COLUMN area TEXT;
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'vendors' AND column_name = 'pincode') THEN
+          ALTER TABLE vendors ADD COLUMN pincode TEXT;
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'vendors' AND column_name = 'photos') THEN
+          ALTER TABLE vendors ADD COLUMN photos TEXT[];
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'vendors' AND column_name = 'license') THEN
+          ALTER TABLE vendors ADD COLUMN license TEXT;
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'vendors' AND column_name = 'weekly_off') THEN
+          ALTER TABLE vendors ADD COLUMN weekly_off TEXT;
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'vendors' AND column_name = 'offers_home_service') THEN
+          ALTER TABLE vendors ADD COLUMN offers_home_service BOOLEAN NOT NULL DEFAULT FALSE;
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'vendors' AND column_name = 'home_service_charge') THEN
+          ALTER TABLE vendors ADD COLUMN home_service_charge INTEGER;
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'vendors' AND column_name = 'home_service_radius') THEN
+          ALTER TABLE vendors ADD COLUMN home_service_radius INTEGER;
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'vendors' AND column_name = 'upi_id') THEN
+          ALTER TABLE vendors ADD COLUMN upi_id TEXT;
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'vendors' AND column_name = 'bank_account') THEN
+          ALTER TABLE vendors ADD COLUMN bank_account TEXT;
+        END IF;
       END $$;
     `);
     console.log("Database schema updated - new columns added");
