@@ -19,6 +19,31 @@ import bcrypt from "bcrypt";
 import Razorpay from "razorpay";
 import crypto from "crypto";
 
+async function geocodeAddress(address: string, city: string): Promise<{ latitude: string; longitude: string } | null> {
+  try {
+    const query = encodeURIComponent(`${address}, ${city}, India`);
+    const response = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=json&q=${query}&limit=1`,
+      {
+        headers: {
+          'User-Agent': 'BeautifyGo/1.0 (beautifygo.app)'
+        }
+      }
+    );
+    const data = await response.json();
+    if (data && data.length > 0) {
+      return {
+        latitude: data[0].lat,
+        longitude: data[0].lon
+      };
+    }
+    return null;
+  } catch (error) {
+    console.error("Geocoding error:", error);
+    return null;
+  }
+}
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
@@ -188,7 +213,15 @@ export async function registerRoutes(
       }
 
       const validatedData = insertVendorSchema.parse(req.body);
-      const vendor = await storage.createVendor(validatedData);
+      
+      const coords = await geocodeAddress(validatedData.address, validatedData.city);
+      const vendorWithCoords = {
+        ...validatedData,
+        latitude: coords?.latitude || null,
+        longitude: coords?.longitude || null,
+      };
+      
+      const vendor = await storage.createVendor(vendorWithCoords);
 
       res.status(201).json(vendor);
     } catch (error: any) {
@@ -202,7 +235,22 @@ export async function registerRoutes(
         return res.status(401).json({ error: "Not authenticated" });
       }
 
-      const vendor = await storage.updateVendor(req.params.id, req.body);
+      let updateData = { ...req.body };
+      
+      if (req.body.address || req.body.city) {
+        const existingVendor = await storage.getVendor(req.params.id);
+        if (existingVendor) {
+          const address = req.body.address || existingVendor.address;
+          const city = req.body.city || existingVendor.city;
+          const coords = await geocodeAddress(address, city);
+          if (coords) {
+            updateData.latitude = coords.latitude;
+            updateData.longitude = coords.longitude;
+          }
+        }
+      }
+
+      const vendor = await storage.updateVendor(req.params.id, updateData);
       if (!vendor) {
         return res.status(404).json({ error: "Vendor not found" });
       }

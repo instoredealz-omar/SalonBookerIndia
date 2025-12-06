@@ -6,7 +6,7 @@ import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card"
 import { Button } from "@/components/ui/button";
 
 interface SalonCardProps {
-  vendor: Vendor;
+  vendor: Vendor & { distance?: number | null };
   isNew?: boolean;
 }
 
@@ -64,6 +64,11 @@ export function SalonCard({ vendor, isNew }: SalonCardProps) {
         </div>
         <p className="text-sm text-muted-foreground flex items-center gap-1 mt-1">
           <MapPin className="w-3.5 h-3.5" /> {vendor.city}
+          {vendor.distance !== undefined && vendor.distance !== null && (
+            <span className="text-emerald-600 font-medium ml-1" data-testid={`text-distance-${vendor.id}`}>
+              • {vendor.distance < 1 ? `${Math.round(vendor.distance * 1000)}m away` : `${vendor.distance.toFixed(1)} km away`}
+            </span>
+          )}
         </p>
       </CardHeader>
       <CardContent className="p-4 pt-2">

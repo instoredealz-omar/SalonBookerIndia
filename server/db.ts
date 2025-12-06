@@ -51,6 +51,12 @@ export async function initDatabase() {
         IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'bookings' AND column_name = 'service_location') THEN
           ALTER TABLE bookings ADD COLUMN service_location service_location NOT NULL DEFAULT 'instore';
         END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'vendors' AND column_name = 'latitude') THEN
+          ALTER TABLE vendors ADD COLUMN latitude TEXT;
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'vendors' AND column_name = 'longitude') THEN
+          ALTER TABLE vendors ADD COLUMN longitude TEXT;
+        END IF;
       END $$;
     `);
     console.log("Database schema updated - new columns added");

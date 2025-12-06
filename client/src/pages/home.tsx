@@ -36,6 +36,17 @@ const getEmoji = (category: string): string => {
   return categoryEmojis[category] || "✨";
 };
 
+function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+            Math.sin(dLon/2) * Math.sin(dLon/2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  return R * c;
+}
+
 export default function Home() {
   const [, setLocation] = useLocation();
   const [bookingCount, setBookingCount] = useState(0);
@@ -43,6 +54,7 @@ export default function Home() {
   const [locationQuery, setLocationQuery] = useState("");
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
   const [userCity, setUserCity] = useState<string | null>(null);
+  const [userCoords, setUserCoords] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locationLoading, setLocationLoading] = useState(false);
   
   const { data: vendors = [] } = useQuery({
@@ -106,6 +118,7 @@ export default function Home() {
         async (position) => {
           try {
             const { latitude, longitude } = position.coords;
+            setUserCoords({ latitude, longitude });
             const response = await fetch(
               `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`
             );
@@ -131,12 +144,37 @@ export default function Home() {
   }, []);
 
   const nearbyVendors = useMemo(() => {
-    if (!userCity) return [];
-    return vendors.filter(v => 
-      v.city.toLowerCase().includes(userCity.toLowerCase()) ||
-      userCity.toLowerCase().includes(v.city.toLowerCase())
-    ).slice(0, 6);
-  }, [vendors, userCity]);
+    if (!userCoords) {
+      if (!userCity) return [];
+      return vendors.filter(v => 
+        v.city.toLowerCase().includes(userCity.toLowerCase()) ||
+        userCity.toLowerCase().includes(v.city.toLowerCase())
+      ).slice(0, 6).map(v => ({ ...v, distance: null }));
+    }
+    
+    const vendorsWithDistance = vendors
+      .filter(v => v.latitude && v.longitude)
+      .map(v => {
+        const distance = calculateDistance(
+          userCoords.latitude,
+          userCoords.longitude,
+          parseFloat(v.latitude!),
+          parseFloat(v.longitude!)
+        );
+        return { ...v, distance };
+      })
+      .sort((a, b) => a.distance - b.distance)
+      .slice(0, 6);
+    
+    if (vendorsWithDistance.length === 0 && userCity) {
+      return vendors.filter(v => 
+        v.city.toLowerCase().includes(userCity.toLowerCase()) ||
+        userCity.toLowerCase().includes(v.city.toLowerCase())
+      ).slice(0, 6).map(v => ({ ...v, distance: null }));
+    }
+    
+    return vendorsWithDistance;
+  }, [vendors, userCity, userCoords]);
 
   const impressionsTrackedRef = useRef<Set<string>>(new Set());
   

@@ -20,6 +20,8 @@ export interface Vendor {
   isFeatured: boolean;
   openingHour: string;
   closingHour: string;
+  latitude?: string | null;
+  longitude?: string | null;
   rating?: number;
   reviewCount?: number;
   category?: string;
