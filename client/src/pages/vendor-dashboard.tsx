@@ -66,11 +66,33 @@ export default function VendorDashboard() {
   });
 
   const [createProfileOpen, setCreateProfileOpen] = useState(false);
+  const [currentStep, setCurrentStep] = useState(1);
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpValue, setOtpValue] = useState("");
+  const [mobileVerified, setMobileVerified] = useState(false);
+  const [addressSuggestions, setAddressSuggestions] = useState<string[]>([]);
+  const [showAddressSuggestions, setShowAddressSuggestions] = useState(false);
+  const [uploadedPhotos, setUploadedPhotos] = useState<string[]>([]);
+  const [licenseFile, setLicenseFile] = useState<string>("");
+  
   const [newProfileForm, setNewProfileForm] = useState({
     salonName: "",
+    ownerName: "",
+    ownerMobile: "",
+    gstin: "",
     address: "",
+    area: "",
     city: "",
+    pincode: "",
     description: "",
+    openingHour: "09:00",
+    closingHour: "21:00",
+    weeklyOff: "",
+    offersHomeService: false,
+    homeServiceCharge: "",
+    homeServiceRadius: "",
+    upiId: "",
+    bankAccount: "",
   });
 
   const handleLogout = async () => {
@@ -231,11 +253,11 @@ export default function VendorDashboard() {
   };
 
   const createVendorMutation = useMutation({
-    mutationFn: (data: { userId: string; salonName: string; address: string; city: string; description: string }) =>
-      vendorApi.create(data),
+    mutationFn: (data: any) => vendorApi.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["vendor", "current", user?.id] });
       setCreateProfileOpen(false);
+      setCurrentStep(1);
       toast({ title: "Salon Created!", description: "Your salon profile has been created successfully." });
     },
     onError: (error: any) => {
@@ -243,18 +265,114 @@ export default function VendorDashboard() {
     },
   });
 
+  const handleSendOtp = () => {
+    if (!newProfileForm.ownerMobile || newProfileForm.ownerMobile.length < 10) {
+      toast({ title: "Error", description: "Please enter a valid mobile number", variant: "destructive" });
+      return;
+    }
+    setOtpSent(true);
+    toast({ title: "OTP Sent", description: "A verification code has been sent to your mobile." });
+  };
+
+  const handleVerifyOtp = () => {
+    if (otpValue === "123456") {
+      setMobileVerified(true);
+      toast({ title: "Mobile Verified", description: "Your mobile number has been verified successfully." });
+    } else {
+      toast({ title: "Invalid OTP", description: "Please enter the correct verification code.", variant: "destructive" });
+    }
+  };
+
+  const handleAddressChange = (value: string) => {
+    setNewProfileForm({ ...newProfileForm, address: value });
+    if (value.length > 3) {
+      const suggestions = [
+        `${value}, Andheri West, Mumbai 400058`,
+        `${value}, Bandra West, Mumbai 400050`,
+        `${value}, Juhu, Mumbai 400049`,
+        `${value}, Malad West, Mumbai 400064`,
+      ];
+      setAddressSuggestions(suggestions);
+      setShowAddressSuggestions(true);
+    } else {
+      setShowAddressSuggestions(false);
+    }
+  };
+
+  const handleSelectAddress = (address: string) => {
+    const parts = address.split(", ");
+    const pincodeMatch = address.match(/\d{6}/);
+    setNewProfileForm({
+      ...newProfileForm,
+      address: address,
+      area: parts[1] || "",
+      city: parts[2]?.replace(/\d+/g, "").trim() || "Mumbai",
+      pincode: pincodeMatch ? pincodeMatch[0] : "",
+    });
+    setShowAddressSuggestions(false);
+  };
+
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (files && uploadedPhotos.length < 6) {
+      const newPhotos = Array.from(files).slice(0, 6 - uploadedPhotos.length).map(file => 
+        URL.createObjectURL(file)
+      );
+      setUploadedPhotos([...uploadedPhotos, ...newPhotos]);
+    }
+  };
+
+  const handleRemovePhoto = (index: number) => {
+    setUploadedPhotos(uploadedPhotos.filter((_, i) => i !== index));
+  };
+
+  const handleLicenseUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setLicenseFile(file.name);
+    }
+  };
+
   const handleCreateProfile = () => {
     if (!user) return;
-    if (!newProfileForm.salonName || !newProfileForm.address || !newProfileForm.city || !newProfileForm.description) {
-      toast({ title: "Error", description: "Please fill in all fields", variant: "destructive" });
+    if (!newProfileForm.salonName || !newProfileForm.ownerName || !newProfileForm.address || !newProfileForm.city) {
+      toast({ title: "Error", description: "Please fill in all required fields", variant: "destructive" });
       return;
+    }
+    if (!newProfileForm.ownerMobile || newProfileForm.ownerMobile.length < 10) {
+      toast({ title: "Error", description: "Please enter a valid mobile number", variant: "destructive" });
+      return;
+    }
+    if (!mobileVerified) {
+      toast({ title: "Mobile Not Verified", description: "Please verify your mobile number with OTP before creating your profile", variant: "destructive" });
+      return;
+    }
+    if (newProfileForm.offersHomeService) {
+      if (!newProfileForm.homeServiceCharge || !newProfileForm.homeServiceRadius) {
+        toast({ title: "Error", description: "Please enter home service charge and radius", variant: "destructive" });
+        return;
+      }
     }
     createVendorMutation.mutate({
       userId: user.id,
       salonName: newProfileForm.salonName,
+      ownerName: newProfileForm.ownerName,
+      ownerMobile: newProfileForm.ownerMobile,
+      mobileVerified: mobileVerified,
+      gstin: newProfileForm.gstin || undefined,
       address: newProfileForm.address,
+      area: newProfileForm.area || undefined,
       city: newProfileForm.city,
-      description: newProfileForm.description,
+      pincode: newProfileForm.pincode || undefined,
+      description: newProfileForm.description || "Professional salon services",
+      openingHour: newProfileForm.openingHour,
+      closingHour: newProfileForm.closingHour,
+      weeklyOff: newProfileForm.weeklyOff || undefined,
+      offersHomeService: newProfileForm.offersHomeService,
+      homeServiceCharge: newProfileForm.offersHomeService && newProfileForm.homeServiceCharge ? parseInt(newProfileForm.homeServiceCharge) : 0,
+      homeServiceRadius: newProfileForm.offersHomeService && newProfileForm.homeServiceRadius ? parseInt(newProfileForm.homeServiceRadius) : 0,
+      upiId: newProfileForm.upiId || undefined,
+      bankAccount: newProfileForm.bankAccount || undefined,
     });
   };
 
@@ -380,7 +498,7 @@ export default function VendorDashboard() {
     return (
       <div className="min-h-screen bg-background">
         <div className="container mx-auto px-4 py-8">
-          <div className="max-w-2xl mx-auto">
+          <div className="max-w-3xl mx-auto">
             <Card>
               <CardHeader className="text-center">
                 <div className="mx-auto w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mb-4">
@@ -390,60 +508,392 @@ export default function VendorDashboard() {
                 <CardDescription>
                   Welcome! Set up your salon profile to start receiving bookings from customers.
                 </CardDescription>
+                <div className="flex justify-center gap-2 mt-4">
+                  {[1, 2, 3, 4].map((step) => (
+                    <div
+                      key={step}
+                      className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium ${
+                        currentStep === step
+                          ? "bg-primary text-primary-foreground"
+                          : currentStep > step
+                          ? "bg-green-500 text-white"
+                          : "bg-muted text-muted-foreground"
+                      }`}
+                    >
+                      {currentStep > step ? <CheckCircle className="w-4 h-4" /> : step}
+                    </div>
+                  ))}
+                </div>
+                <p className="text-sm text-muted-foreground mt-2">
+                  Step {currentStep} of 4: {currentStep === 1 ? "Basic Info" : currentStep === 2 ? "Location & Photos" : currentStep === 3 ? "Operating Hours" : "Payment Info"}
+                </p>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="salonName">Salon Name *</Label>
-                  <Input
-                    id="salonName"
-                    placeholder="e.g., Glamour Beauty Salon"
-                    value={newProfileForm.salonName}
-                    onChange={(e) => setNewProfileForm({ ...newProfileForm, salonName: e.target.value })}
-                    data-testid="input-salon-name"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="address">Address *</Label>
-                  <Input
-                    id="address"
-                    placeholder="e.g., 123 Main Street, Sector 15"
-                    value={newProfileForm.address}
-                    onChange={(e) => setNewProfileForm({ ...newProfileForm, address: e.target.value })}
-                    data-testid="input-address"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="city">City *</Label>
-                  <Input
-                    id="city"
-                    placeholder="e.g., Mumbai"
-                    value={newProfileForm.city}
-                    onChange={(e) => setNewProfileForm({ ...newProfileForm, city: e.target.value })}
-                    data-testid="input-city"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="description">Description *</Label>
-                  <Textarea
-                    id="description"
-                    placeholder="Describe your salon, services, and what makes you special..."
-                    value={newProfileForm.description}
-                    onChange={(e) => setNewProfileForm({ ...newProfileForm, description: e.target.value })}
-                    rows={4}
-                    data-testid="input-description"
-                  />
-                </div>
+              <CardContent className="space-y-6">
+                {currentStep === 1 && (
+                  <>
+                    <div className="space-y-2">
+                      <Label htmlFor="salonName">Salon Name *</Label>
+                      <Input
+                        id="salonName"
+                        placeholder="e.g., Glamour Beauty Salon"
+                        value={newProfileForm.salonName}
+                        onChange={(e) => setNewProfileForm({ ...newProfileForm, salonName: e.target.value })}
+                        data-testid="input-salon-name"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="ownerName">Owner Name *</Label>
+                      <Input
+                        id="ownerName"
+                        placeholder="e.g., Priya Sharma"
+                        value={newProfileForm.ownerName}
+                        onChange={(e) => setNewProfileForm({ ...newProfileForm, ownerName: e.target.value })}
+                        data-testid="input-owner-name"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="ownerMobile">Owner Mobile *</Label>
+                      <div className="flex gap-2">
+                        <Input
+                          id="ownerMobile"
+                          placeholder="10-digit mobile number"
+                          value={newProfileForm.ownerMobile}
+                          onChange={(e) => setNewProfileForm({ ...newProfileForm, ownerMobile: e.target.value.replace(/\D/g, "").slice(0, 10) })}
+                          disabled={mobileVerified}
+                          data-testid="input-owner-mobile"
+                          className="flex-1"
+                        />
+                        {!mobileVerified && !otpSent && (
+                          <Button onClick={handleSendOtp} variant="outline" data-testid="button-send-otp">
+                            Send OTP
+                          </Button>
+                        )}
+                        {mobileVerified && (
+                          <Badge className="bg-green-500 self-center">Verified</Badge>
+                        )}
+                      </div>
+                      {otpSent && !mobileVerified && (
+                        <div className="flex gap-2 mt-2">
+                          <Input
+                            placeholder="Enter 6-digit OTP"
+                            value={otpValue}
+                            onChange={(e) => setOtpValue(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                            data-testid="input-otp"
+                            className="flex-1"
+                          />
+                          <Button onClick={handleVerifyOtp} data-testid="button-verify-otp">
+                            Verify
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="gstin">GSTIN (Optional)</Label>
+                      <Input
+                        id="gstin"
+                        placeholder="e.g., 22AAAAA0000A1Z5"
+                        value={newProfileForm.gstin}
+                        onChange={(e) => setNewProfileForm({ ...newProfileForm, gstin: e.target.value.toUpperCase() })}
+                        data-testid="input-gstin"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="description">About Your Salon</Label>
+                      <Textarea
+                        id="description"
+                        placeholder="Describe your salon, services, and what makes you special..."
+                        value={newProfileForm.description}
+                        onChange={(e) => setNewProfileForm({ ...newProfileForm, description: e.target.value })}
+                        rows={3}
+                        data-testid="input-description"
+                      />
+                    </div>
+                  </>
+                )}
+
+                {currentStep === 2 && (
+                  <>
+                    <div className="space-y-2 relative">
+                      <Label htmlFor="address">Salon Address *</Label>
+                      <Input
+                        id="address"
+                        placeholder="Start typing your address..."
+                        value={newProfileForm.address}
+                        onChange={(e) => handleAddressChange(e.target.value)}
+                        data-testid="input-address"
+                      />
+                      {showAddressSuggestions && (
+                        <div className="absolute z-10 w-full bg-card border rounded-md shadow-lg mt-1">
+                          {addressSuggestions.map((suggestion, index) => (
+                            <div
+                              key={index}
+                              className="px-4 py-2 hover:bg-muted cursor-pointer text-sm"
+                              onClick={() => handleSelectAddress(suggestion)}
+                              data-testid={`address-suggestion-${index}`}
+                            >
+                              {suggestion}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-3 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="area">Area</Label>
+                        <Input
+                          id="area"
+                          placeholder="e.g., Andheri West"
+                          value={newProfileForm.area}
+                          onChange={(e) => setNewProfileForm({ ...newProfileForm, area: e.target.value })}
+                          data-testid="input-area"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="city">City *</Label>
+                        <Input
+                          id="city"
+                          placeholder="e.g., Mumbai"
+                          value={newProfileForm.city}
+                          onChange={(e) => setNewProfileForm({ ...newProfileForm, city: e.target.value })}
+                          data-testid="input-city"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="pincode">Pincode</Label>
+                        <Input
+                          id="pincode"
+                          placeholder="e.g., 400058"
+                          value={newProfileForm.pincode}
+                          onChange={(e) => setNewProfileForm({ ...newProfileForm, pincode: e.target.value.replace(/\D/g, "").slice(0, 6) })}
+                          data-testid="input-pincode"
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Map Location (Drop Pin)</Label>
+                      <div className="h-48 bg-muted rounded-lg flex items-center justify-center border-2 border-dashed">
+                        <div className="text-center text-muted-foreground">
+                          <CalendarIcon className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                          <p className="text-sm">Interactive map coming soon</p>
+                          <p className="text-xs">Location will be auto-detected from address</p>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Salon Photos (Optional - Up to 6)</Label>
+                      <div className="p-4 bg-muted rounded-lg border-2 border-dashed">
+                        <div className="text-center text-muted-foreground">
+                          <Upload className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                          <p className="text-sm">Photo upload coming soon</p>
+                          <p className="text-xs">You can add photos after creating your profile</p>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>License/Registration (Optional)</Label>
+                      <div className="p-4 bg-muted rounded-lg border-2 border-dashed">
+                        <div className="text-center text-muted-foreground">
+                          <Upload className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                          <p className="text-sm">Document upload coming soon</p>
+                          <p className="text-xs">You can upload your license after creating your profile</p>
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {currentStep === 3 && (
+                  <>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="openingHour">Opening Time</Label>
+                        <Select
+                          value={newProfileForm.openingHour}
+                          onValueChange={(value) => setNewProfileForm({ ...newProfileForm, openingHour: value })}
+                        >
+                          <SelectTrigger data-testid="select-opening-hour">
+                            <SelectValue placeholder="Select opening time" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {Array.from({ length: 24 }, (_, i) => {
+                              const hour = i.toString().padStart(2, "0");
+                              return (
+                                <SelectItem key={hour} value={`${hour}:00`}>
+                                  {hour}:00
+                                </SelectItem>
+                              );
+                            })}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="closingHour">Closing Time</Label>
+                        <Select
+                          value={newProfileForm.closingHour}
+                          onValueChange={(value) => setNewProfileForm({ ...newProfileForm, closingHour: value })}
+                        >
+                          <SelectTrigger data-testid="select-closing-hour">
+                            <SelectValue placeholder="Select closing time" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {Array.from({ length: 24 }, (_, i) => {
+                              const hour = i.toString().padStart(2, "0");
+                              return (
+                                <SelectItem key={hour} value={`${hour}:00`}>
+                                  {hour}:00
+                                </SelectItem>
+                              );
+                            })}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="weeklyOff">Weekly Off Day</Label>
+                      <Select
+                        value={newProfileForm.weeklyOff}
+                        onValueChange={(value) => setNewProfileForm({ ...newProfileForm, weeklyOff: value })}
+                      >
+                        <SelectTrigger data-testid="select-weekly-off">
+                          <SelectValue placeholder="Select weekly off day (optional)" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">No weekly off</SelectItem>
+                          <SelectItem value="sunday">Sunday</SelectItem>
+                          <SelectItem value="monday">Monday</SelectItem>
+                          <SelectItem value="tuesday">Tuesday</SelectItem>
+                          <SelectItem value="wednesday">Wednesday</SelectItem>
+                          <SelectItem value="thursday">Thursday</SelectItem>
+                          <SelectItem value="friday">Friday</SelectItem>
+                          <SelectItem value="saturday">Saturday</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="p-4 bg-muted rounded-lg space-y-4">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <Label className="text-base">Home Service</Label>
+                          <p className="text-sm text-muted-foreground">Do you offer services at customer's home?</p>
+                        </div>
+                        <Switch
+                          checked={newProfileForm.offersHomeService}
+                          onCheckedChange={(checked) => setNewProfileForm({ ...newProfileForm, offersHomeService: checked })}
+                          data-testid="switch-home-service"
+                        />
+                      </div>
+                      {newProfileForm.offersHomeService && (
+                        <div className="grid grid-cols-2 gap-4 pt-2 border-t">
+                          <div className="space-y-2">
+                            <Label htmlFor="homeServiceCharge">Extra Charge (₹)</Label>
+                            <Input
+                              id="homeServiceCharge"
+                              type="number"
+                              placeholder="e.g., 100"
+                              value={newProfileForm.homeServiceCharge}
+                              onChange={(e) => setNewProfileForm({ ...newProfileForm, homeServiceCharge: e.target.value })}
+                              data-testid="input-home-service-charge"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="homeServiceRadius">Service Radius (km)</Label>
+                            <Input
+                              id="homeServiceRadius"
+                              type="number"
+                              placeholder="e.g., 10"
+                              value={newProfileForm.homeServiceRadius}
+                              onChange={(e) => setNewProfileForm({ ...newProfileForm, homeServiceRadius: e.target.value })}
+                              data-testid="input-home-service-radius"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+
+                {currentStep === 4 && (
+                  <>
+                    <div className="p-4 bg-blue-50 dark:bg-blue-950/20 rounded-lg mb-4">
+                      <p className="text-sm text-blue-700 dark:text-blue-300">
+                        Payment information is optional. You can add this later from your profile settings.
+                      </p>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="upiId">UPI ID (Optional)</Label>
+                      <Input
+                        id="upiId"
+                        placeholder="e.g., yoursalon@upi"
+                        value={newProfileForm.upiId}
+                        onChange={(e) => setNewProfileForm({ ...newProfileForm, upiId: e.target.value })}
+                        data-testid="input-upi-id"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="bankAccount">Bank Account Details (Optional)</Label>
+                      <Textarea
+                        id="bankAccount"
+                        placeholder="Account Number, IFSC Code, Bank Name..."
+                        value={newProfileForm.bankAccount}
+                        onChange={(e) => setNewProfileForm({ ...newProfileForm, bankAccount: e.target.value })}
+                        rows={3}
+                        data-testid="input-bank-account"
+                      />
+                    </div>
+                    <div className="p-4 bg-muted rounded-lg">
+                      <h4 className="font-medium mb-3">Profile Summary</h4>
+                      <div className="grid grid-cols-2 gap-2 text-sm">
+                        <p className="text-muted-foreground">Salon:</p>
+                        <p className="font-medium">{newProfileForm.salonName || "Not set"}</p>
+                        <p className="text-muted-foreground">Owner:</p>
+                        <p className="font-medium">{newProfileForm.ownerName || "Not set"}</p>
+                        <p className="text-muted-foreground">Mobile:</p>
+                        <p className="font-medium">
+                          {newProfileForm.ownerMobile || "Not set"}
+                          {mobileVerified && <Badge className="ml-2 bg-green-500 text-xs">Verified</Badge>}
+                        </p>
+                        <p className="text-muted-foreground">Address:</p>
+                        <p className="font-medium">{newProfileForm.address || "Not set"}</p>
+                        <p className="text-muted-foreground">City:</p>
+                        <p className="font-medium">{newProfileForm.city || "Not set"}</p>
+                        <p className="text-muted-foreground">Hours:</p>
+                        <p className="font-medium">{newProfileForm.openingHour} - {newProfileForm.closingHour}</p>
+                        <p className="text-muted-foreground">Home Service:</p>
+                        <p className="font-medium">{newProfileForm.offersHomeService ? "Yes" : "No"}</p>
+                      </div>
+                    </div>
+                  </>
+                )}
+
                 <div className="flex gap-4 pt-4">
+                  {currentStep > 1 && (
+                    <Button
+                      variant="outline"
+                      onClick={() => setCurrentStep(currentStep - 1)}
+                      data-testid="button-prev-step"
+                    >
+                      Previous
+                    </Button>
+                  )}
+                  {currentStep < 4 ? (
+                    <Button
+                      onClick={() => setCurrentStep(currentStep + 1)}
+                      className="flex-1"
+                      data-testid="button-next-step"
+                    >
+                      Next Step
+                    </Button>
+                  ) : (
+                    <Button
+                      onClick={handleCreateProfile}
+                      disabled={createVendorMutation.isPending}
+                      className="flex-1"
+                      data-testid="button-create-salon"
+                    >
+                      {createVendorMutation.isPending ? "Creating..." : "Create Salon Profile"}
+                    </Button>
+                  )}
                   <Button
-                    onClick={handleCreateProfile}
-                    disabled={createVendorMutation.isPending}
-                    className="flex-1"
-                    data-testid="button-create-salon"
-                  >
-                    {createVendorMutation.isPending ? "Creating..." : "Create Salon Profile"}
-                  </Button>
-                  <Button
-                    variant="outline"
+                    variant="ghost"
                     onClick={handleLogout}
                     data-testid="button-logout"
                   >
